@@ -4,13 +4,14 @@ from aiogram.types import Message
 from ....core.services.statistics_service import StatisticsService
 from ...filters.role_filter import moderator_filter
 from ....core.config import escape_markdown
+from ....core.i18n import menu_variants
 
 router = Router()
 router.message.filter(moderator_filter)
 
 statistics_service = StatisticsService()
 
-@router.message(F.text == "📈 Общая статистика")
+@router.message(F.text.in_(menu_variants("menu.general_statistics")))
 async def show_global_statistics(message: Message):
     """Показ общей статистики для модераторов"""
     stats = await statistics_service.get_global_statistics()

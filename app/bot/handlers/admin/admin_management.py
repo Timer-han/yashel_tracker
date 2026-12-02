@@ -11,6 +11,7 @@ from ....core.database.repositories.admin_repository import AdminRepository
 from ....core.database.repositories.user_repository import UserRepository
 from ....core.database.models.admin import Admin
 from ....core.config import config
+from ....core.i18n import menu_variants
 from ...filters.role_filter import admin_filter
 from ...states.admin import AdminStates
 
@@ -21,7 +22,7 @@ router.callback_query.filter(admin_filter)
 admin_repo = AdminRepository()
 user_repo = UserRepository()
 
-@router.message(F.text == "👥 Управление админами")
+@router.message(F.text.in_(menu_variants("menu.admin_management")))
 async def show_admin_management(message: Message, state: FSMContext):
     """Показ меню управления администраторами"""
     await state.clear()

@@ -7,6 +7,7 @@ from ....core.services.prayer_service import PrayerService
 from ....core.services.user_service import UserService
 from ....core.services.calculation_service import CalculationService
 from ....core.config import config, escape_markdown
+from ....core.i18n import menu_variants
 from ...keyboards.user.statistics import get_statistics_keyboard
 
 router = Router()
@@ -88,7 +89,7 @@ async def _generate_statistics_text(user_id: int) -> tuple[str, InlineKeyboardMa
     return stats_text, get_statistics_keyboard()
 
 
-@router.message(F.text == "📊 Моя статистика")
+@router.message(F.text.in_(menu_variants("menu.my_statistics")))
 @router.message(Command("stats"))
 async def show_user_statistics(message: Message):
     """Показ статистики пользователя"""

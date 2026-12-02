@@ -9,6 +9,7 @@ from ...keyboards.moderator.mod_menu import (
 )
 from ....core.services.broadcast_service import BroadcastService
 from ....core.config import config
+from ....core.i18n import menu_variants
 from ...filters.role_filter import moderator_filter
 from ...states.moderator import ModeratorStates
 
@@ -18,7 +19,7 @@ router.callback_query.filter(moderator_filter)
 
 broadcast_service = BroadcastService()
 
-@router.message(F.text == "📢 Рассылка")
+@router.message(F.text.in_(menu_variants("menu.broadcast")))
 async def start_broadcast(message: Message, state: FSMContext):
     """Начало создания рассылки"""
     await state.clear()

@@ -1,0 +1,191 @@
+{
+  "common": {
+    "appName": "Яшел Трекер",
+    "tagline": "Укылмаган намазларны һәм ураза көннәрен исәплә һәм тутыр",
+    "save": "Саклау",
+    "saved": "Сакланды",
+    "cancel": "Баш тарту",
+    "loading": "Йөкләнә...",
+    "male": "Ир-ат",
+    "female": "Хатын-кыз",
+    "errorGeneric": "Нәрсә дә булса хата китте. Янәдән тырышыгыз."
+  },
+  "nav": {
+    "dashboard": "Баш бит",
+    "prayers": "Намазлар",
+    "fasting": "Ураза",
+    "statistics": "Статистика",
+    "settings": "Көйләүләр",
+    "moderator": "Модератор",
+    "admin": "Админ",
+    "login": "Керү",
+    "logout": "Чыгу"
+  },
+  "home": {
+    "heroTitle": "Яшел Трекер",
+    "heroSubtitle": "Ханәфи мәзһәбе буенча укылмаган намазларны һәм ураза көннәрен исәплә һәм тутыр — хәзер сайтта да, Telegram-бот белән бер хисап язмасы аша.",
+    "ctaLogin": "Керү һәм башлау",
+    "featuresTitle": "Сайт нәрсә эшли ала",
+    "features": {
+      "calculate": "Укылмаган намазлар һәм ураза көннәрен исәпләү",
+      "track": "Тутырылган намазларны һәм ураза көннәрен билгеләү",
+      "statistics": "Алгарышыгызны һәм статистиканы күзәтү",
+      "sameAccount": "Telegram-бот белән бер хисап язмасы — мәгълүматлар синхронлаштырылган"
+    }
+  },
+  "login": {
+    "title": "Керү",
+    "subtitle": "Telegram-боттагы кебек үк хисап язмасы белән керегез",
+    "widgetHint": "Telegram аша керү өчен төймәгә басыгыз",
+    "or": "яки",
+    "codeTitle": "Запас ысул: боттан код",
+    "codeHint": "Telegram-ботыгызга /weblogin командасын җибәрегез, ул сезгә бер тапкыр кулланыла торган код җибәрәчәк.",
+    "codePlaceholder": "6 саннан торган кодны кертегез",
+    "codeSubmit": "Код белән керү",
+    "errors": {
+      "invalid_telegram_signature": "Telegram имзасын тикшереп булмады. Янәдән тырышыгыз.",
+      "invalid_or_expired_code": "Код дөрес түгел яки вакыты үтте. /weblogin аша яңа код сорагыз.",
+      "too_many_weblogin_attempts": "Омтылышлар артык күп. Соңрак кабатлап карагыз яки Telegram аша керегез.",
+      "generic": "Нәрсә дә булса хата китте. Янәдән тырышыгыз."
+    }
+  },
+  "dashboard": {
+    "title": "Баш бит",
+    "welcome": "Ассәламегаләйкем, {name}!",
+    "recalculate": "Янәдән исәпләү"
+  },
+  "onboarding": {
+    "title": "Теркәлү",
+    "stepOf": "{current}/{total} адым",
+    "genderTitle": "Җенесегезне күрсәтегез",
+    "genderHint": "Намазларны һәм ураза көннәрен исәпләү ысулы җенескә бәйле.",
+    "birthDateTitle": "Туган көн",
+    "birthDateLabel": "Туган көн",
+    "birthDateError": "Яшь 8-100 лунар ел арасында булырга тиеш.",
+    "cityTitle": "Шәһәр",
+    "cityLabel": "Яшәгән шәһәр",
+    "cityPlaceholder": "Мәсәлән: Казан",
+    "cityOptionalHint": "Мәҗбүри түгел, ләкин статистика өчен файдалы.",
+    "next": "Алга",
+    "back": "Артка",
+    "submit": "Теркәлүне тәмамлау",
+    "errors": {
+      "generic": "Теркәлүне тәмамлап булмады. Янәдән тырышыгыз."
+    }
+  },
+  "prayers": {
+    "title": "Намазлар",
+    "calculateTitle": "Укылмаган намазларны исәпләү",
+    "maturityDateLabel": "Ислам буенча балигъ булу көне",
+    "prayerStartDateLabel": "Намаз укый башлаган көн",
+    "regularCycleLabel": "Регуляр хайд циклы",
+    "averageHaydLabel": "Уртача хайд озынлыгы (көн)",
+    "calculateButton": "Исәпләү",
+    "resultTitle": "Исәпләү нәтиҗәсе",
+    "totalLabel": "Барлык намазлар",
+    "saveButton": "Хәзерге бурыч итеп саклау",
+    "saveSuccess": "Сакланды! Тутыра башларга мөмкин.",
+    "trackingTitle": "Тутыруны теркәү",
+    "totalMissed": "Укылмаган",
+    "completed": "Тутырылган",
+    "remaining": "Калган",
+    "addOne": "+1",
+    "removeOne": "-1",
+    "resetButton": "Барысын да чистарту",
+    "resetConfirm": "Чыннан да барлык намаз теркәвен чистартыргамы? Кире кайтарып булмый.",
+    "noData": "Мәгълүмат юк әле — өстәге исәпләүне башкарыгыз.",
+    "names": {
+      "fajr": "Фаджр",
+      "zuhr": "Зухр",
+      "asr": "Аср",
+      "maghrib": "Магриб",
+      "isha": "Иша",
+      "witr": "Витр",
+      "zuhr_safar": "Зухр сәфәр",
+      "asr_safar": "Аср сәфәр",
+      "isha_safar": "Иша сәфәр"
+    },
+    "errors": {
+      "generic": "Исәпләп булмады. Даталарны тикшереп, янәдән тырышыгыз."
+    }
+  },
+  "fasting": {
+    "title": "Ураза",
+    "betweenDatesTitle": "Даталар буенча исәпләү",
+    "startDateLabel": "Балигъ булу көне",
+    "endDateLabel": "Ураза тота башлаган көн",
+    "byYearsTitle": "Йыллар саны буенча исәпләү",
+    "yearsLabel": "Йыллар саны",
+    "calculateButton": "Исәпләү",
+    "resultLabel": "Тутырасы ураза көннәре",
+    "trackingTitle": "Тутыруны теркәү",
+    "missedLabel": "Тотылмаган көннәр",
+    "completedLabel": "Тутырылган көннәр",
+    "remainingLabel": "Калган көннәр",
+    "addMissed": "Тотылмаган көн өстәү",
+    "addOne": "+1",
+    "removeOne": "-1",
+    "errors": {
+      "generic": "Исәпләп булмады. Даталарны тикшереп, янәдән тырышыгыз."
+    }
+  },
+  "statistics": {
+    "title": "Статистика",
+    "totalMissed": "Барлыгы укылмаган",
+    "totalCompleted": "Барлыгы тутырылган",
+    "totalRemaining": "Барлыгы калган",
+    "byPrayerTitle": "Намазлар буенча",
+    "exportButton": "Мәгълүматны экспортлау (JSON)",
+    "exportedFileName": "yashel-tracker-export.json"
+  },
+  "settings": {
+    "title": "Көйләүләр",
+    "profileTitle": "Профиль",
+    "genderLabel": "Җенес",
+    "cityLabel": "Шәһәр",
+    "birthDateLabel": "Туган көн",
+    "notificationsTitle": "Искәртмәләр",
+    "notificationsLabel": "Көндәлек хәтерләтмәләр",
+    "savedMessage": "Үзгәрешләр сакланды."
+  },
+  "moderator": {
+    "title": "Платформа статистикасы",
+    "totalRegistered": "Барлыгы теркәлгән",
+    "byGender": "Җенес буенча",
+    "byCity": "Шәһәр буенча",
+    "byAgeGroup": "Яшь төркеме буенча",
+    "broadcastLink": "Тарату",
+    "broadcastTitle": "Тарату",
+    "filtersTitle": "Аудитория фильтрлары",
+    "genderFilterLabel": "Җенес",
+    "cityFilterLabel": "Шәһәр",
+    "minAgeLabel": "Яшь (моннан)",
+    "maxAgeLabel": "Яшь (моңа кадәр)",
+    "anyOption": "Барысы да",
+    "messageLabel": "Хәбәр тексты",
+    "excludeDisabledLabel": "Искәртмәләрне сүндергәннәргә җибәрмәү",
+    "sendButton": "Таратуны җибәрү",
+    "resultLabel": "Җибәрелде: {sent}/{total}, хаталар: {errors}",
+    "accessDenied": "Тик модераторлар һәм администраторлар өчен."
+  },
+  "admin": {
+    "title": "Администраторларны җитәкләү",
+    "listTitle": "Хәзерге администраторлар һәм модераторлар",
+    "addTitle": "Роль билгеләү",
+    "telegramIdLabel": "Telegram ID",
+    "roleLabel": "Роль",
+    "roleModerator": "Модератор",
+    "roleAdmin": "Администратор",
+    "addButton": "Билгеләү",
+    "removeButton": "Хокукларны алу",
+    "noAdmins": "Администраторлар исемлеге буш.",
+    "accessDenied": "Тик администраторлар өчен.",
+    "errors": {
+      "invalid_role": "Дөрес булмаган роль.",
+      "already_an_admin": "Бу кулланучы инде администратор яки модератор.",
+      "cannot_remove_self": "Үзеңнән хокукларны алып булмый.",
+      "not_an_admin": "Бу кулланучы администратор да, модератор да түгел.",
+      "generic": "Гамәлне башкарып булмады."
+    }
+  }
+}

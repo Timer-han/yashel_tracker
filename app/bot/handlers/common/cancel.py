@@ -28,10 +28,10 @@ async def cmd_cancel(message: Message, state: FSMContext):
     
     # Выбираем клавиатуру в зависимости от роли
     if user.role == config.Roles.ADMIN:
-        keyboard = get_admin_menu_keyboard()
+        keyboard = get_admin_menu_keyboard(user.language_code)
     elif user.role == config.Roles.MODERATOR:
-        keyboard = get_moderator_menu_keyboard()
+        keyboard = get_moderator_menu_keyboard(user.language_code)
     else:
-        keyboard = get_main_menu_keyboard()
+        keyboard = get_main_menu_keyboard(user.language_code)
     
     await message.answer("❌ Действие отменено. Возвращаемся в главное меню.", reply_markup=keyboard)

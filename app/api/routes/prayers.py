@@ -1,0 +1,128 @@
+from typing import List
+
+from fastapi import APIRouter, Depends, HTTPException, status
+
+from ...core.config import config
+from ...core.database.models.user import User
+from ...core.database.repositories.prayer_history_repository import PrayerHistoryRepository
+from ...core.services.calculation_service import CalculationService
+from ...core.services.prayer_service import PrayerService
+from ..deps import get_current_user
+from ..schemas.prayer import (
+    FemaleComplexCalcRequest,
+    MaleSimpleCalcRequest,
+    MaleWithBreaksCalcRequest,
+    MissedIncreaseRequest,
+    PrayerCountsResponse,
+    PrayerHistoryItem,
+    PrayerItem,
+    PrayerSetRequest,
+    PrayerUpdateRequest,
+)
+
+router = APIRouter(prefix="/prayers", tags=["prayers"])
+
+_calc_service = CalculationService()
+_prayer_service = PrayerService()
+_history_repo = PrayerHistoryRepository()
+
+
+def _require_known_prayer_type(prayer_type: str) -> None:
+    if prayer_type not in config.PRAYER_TYPES:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="unknown_prayer_type")
+
+
+@router.post("/calculate/male-simple", response_model=PrayerCountsResponse)
+async def calculate_male_simple(payload: MaleSimpleCalcRequest):
+    counts = _calc_service.calculate_male_prayers_simple(payload.maturity_date, payload.prayer_start_date)
+    return PrayerCountsResponse(counts=counts)
+
+
+@router.post("/calculate/male-with-breaks", response_model=PrayerCountsResponse)
+async def calculate_male_with_breaks(payload: MaleWithBreaksCalcRequest):
+    counts = _calc_service.calculate_male_prayers_with_breaks(
+        payload.maturity_date, payload.prayer_start_date, payload.break_days
+    )
+    return PrayerCountsResponse(counts=counts)
+
+
+@router.post("/calculate/female-complex", response_model=PrayerCountsResponse)
+async def calculate_female_complex(payload: FemaleComplexCalcRequest):
+    counts = _calc_service.calculate_female_prayers_complex(
+        maturity_date=payload.maturity_date,
+        prayer_start_date=payload.prayer_start_date,
+        regular_cycle=payload.regular_cycle,
+        hayd_data=payload.hayd_data.model_dump(exclude_none=True),
+        births_data=payload.births_data,
+        miscarriages_data=payload.miscarriages_data,
+        menopause_date=payload.menopause_date,
+    )
+    return PrayerCountsResponse(counts=counts)
+
+
+@router.post("/set")
+async def set_prayers(payload: PrayerSetRequest, user: User = Depends(get_current_user)):
+    for prayer_type in payload.prayers:
+        _require_known_prayer_type(prayer_type)
+
+    await _prayer_service.set_user_prayers(user.telegram_id, payload.prayers)
+    return {"ok": True}
+
+
+@router.get("", response_model=List[PrayerItem])
+async def get_prayers(user: User = Depends(get_current_user)):
+    prayers = await _prayer_service.get_user_prayers(user.telegram_id)
+    return [
+        PrayerItem(
+            prayer_type=p.prayer_type,
+            total_missed=p.total_missed,
+            completed=p.completed,
+            remaining=p.remaining,
+        )
+        for p in prayers
+    ]
+
+
+@router.put("")
+async def update_specific_prayers(payload: PrayerSetRequest, user: User = Depends(get_current_user)):
+    for prayer_type in payload.prayers:
+        _require_known_prayer_type(prayer_type)
+
+    await _prayer_service.update_specific_prayers(user.telegram_id, payload.prayers)
+    return {"ok": True}
+
+
+@router.delete("")
+async def reset_prayers(user: User = Depends(get_current_user)):
+    await _prayer_service.reset_user_prayers(user.telegram_id)
+    return {"ok": True}
+
+
+@router.get("/history", response_model=List[PrayerHistoryItem])
+async def get_prayer_history(limit: int = 50, user: User = Depends(get_current_user)):
+    history = await _history_repo.get_user_history(user.telegram_id, limit=limit)
+    return [
+        PrayerHistoryItem(
+            prayer_type=h.prayer_type,
+            action=h.action,
+            amount=h.amount,
+            previous_value=h.previous_value,
+            new_value=h.new_value,
+            comment=h.comment,
+        )
+        for h in history
+    ]
+
+
+@router.patch("/{prayer_type}")
+async def update_prayer_count(prayer_type: str, payload: PrayerUpdateRequest, user: User = Depends(get_current_user)):
+    _require_known_prayer_type(prayer_type)
+    await _prayer_service.update_prayer_count(user.telegram_id, prayer_type, payload.change)
+    return {"ok": True}
+
+
+@router.post("/{prayer_type}/missed")
+async def increase_missed_prayers(prayer_type: str, payload: MissedIncreaseRequest, user: User = Depends(get_current_user)):
+    _require_known_prayer_type(prayer_type)
+    await _prayer_service.increase_missed_prayers(user.telegram_id, prayer_type, payload.amount)
+    return {"ok": True}

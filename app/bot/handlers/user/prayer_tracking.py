@@ -12,13 +12,14 @@ from ...keyboards.user.prayer_tracking import (
 )
 from ....core.services.prayer_service import PrayerService
 from ....core.config import config, escape_markdown
+from ....core.i18n import menu_variants
 from ...states.prayer_tracking import PrayerTrackingStates
 
 logger = logging.getLogger(__name__)
 router = Router()
 prayer_service = PrayerService()
 
-@router.message(F.text == "➕ Отметить намазы")
+@router.message(F.text.in_(menu_variants("menu.mark_prayers")))
 async def show_prayer_tracking(message: Message):
     """Показ интерфейса отслеживания намазов"""
     prayers = await prayer_service.get_user_prayers(message.from_user.id)

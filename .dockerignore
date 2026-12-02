@@ -1,6 +1,11 @@
 .git
 .gitignore
-.env
+**/.env*
+.venv
+web
+data
+logs
+docker/logs
 README.md
 .vscode
 .idea

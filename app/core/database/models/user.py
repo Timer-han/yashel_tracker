@@ -22,7 +22,8 @@ class User(BaseModel):
         hayd_average_days: Optional[float] = None,
         childbirth_count: int = -1,
         childbirth_data: Optional[str] = None,
-        daily_notifications_enabled: int = 1  # Новое поле: 1 - включены, 0 - отключены
+        daily_notifications_enabled: int = 1,  # Новое поле: 1 - включены, 0 - отключены
+        language_code: str = "ru"
     ):
         super().__init__()
         self.telegram_id = telegram_id
@@ -47,6 +48,9 @@ class User(BaseModel):
         
         # Настройки уведомлений
         self.daily_notifications_enabled = daily_notifications_enabled
+
+        # Язык интерфейса (ru/tt/en) -- общий для бота и сайта
+        self.language_code = language_code
     
     @property
     def fasting_remaining_days(self) -> int:

@@ -1,0 +1,27 @@
+{
+  "start.welcome_new": "Peace be upon you! Welcome to Yashel Tracker!\n\nI'm your assistant for calculating and making up missed prayers and fasts according to the Hanafi school 👋\n\nWhat I can do:\n• Calculate the number of missed prayers and fasts\n• Help you track your progress making them up\n• Analyze your progress\n• Send you inspiring reminders\n\nEach of us must make up missed prayers and fasts during our lifetime — otherwise it will be recorded as a sin.\n\nReady to move toward Allah's pleasure?\n\nLet's complete your registration. Please select your gender ⤵️",
+  "start.welcome_back": "🕌 Peace be upon you, {display_name}!\n\n{menu_title}",
+  "start.menu_title.admin": "👑 Administrator panel",
+  "start.menu_title.moderator": "👮 Moderator panel",
+  "start.menu_title.user": "🏠 Main menu",
+
+  "common.brother": "brother",
+  "common.sister": "sister",
+  "common.user_generic": "user",
+
+  "language.prompt": "🌐 Choose the bot's interface language:",
+  "language.confirmed": "✅ Interface language changed to English.",
+  "language.button.ru": "Русский",
+  "language.button.tt": "Татарча",
+  "language.button.en": "English",
+
+  "menu.mark_prayers": "➕ Mark prayers",
+  "menu.fasting": "📿 Fasting",
+  "menu.calculate_prayers": "🔢 Calculate prayers",
+  "menu.help": "ℹ️ Help",
+  "menu.my_statistics": "📊 My statistics",
+  "menu.settings": "⚙️ Settings",
+  "menu.broadcast": "📢 Broadcast",
+  "menu.general_statistics": "📈 Overall statistics",
+  "menu.admin_management": "👥 Manage admins"
+}

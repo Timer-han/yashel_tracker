@@ -1,7 +1,7 @@
 from aiogram import Dispatcher
 
 from .common import start, help, cancel
-from .user import registration, statistics, prayer_calculation, prayer_tracking, fasting
+from .user import registration, statistics, prayer_calculation, prayer_tracking, fasting, weblogin, language
 from .moderator import broadcast, user_statistics
 from .admin import admin_management
 from .user.settings import router as settings_router
@@ -20,6 +20,8 @@ def register_all_handlers(dp: Dispatcher):
     dp.include_router(prayer_calculation.router)
     dp.include_router(prayer_tracking.router)
     dp.include_router(fasting.router)
+    dp.include_router(weblogin.router)
+    dp.include_router(language.router)
 
     # Обработчики модераторов
     dp.include_router(broadcast.router)

@@ -27,6 +27,13 @@ class Config:
     
     # Отладка
     DEBUG: bool = os.getenv("DEBUG", "False").lower() == "true"
+
+    # Веб-сайт / API
+    WEB_APP_URL: str = os.getenv("WEB_APP_URL", "")
+    API_PORT: int = int(os.getenv("API_PORT", "8000"))
+    SESSION_SECRET_KEY: str = os.getenv("SESSION_SECRET_KEY", "")
+    WEB_LOGIN_CODE_TTL_MINUTES: int = int(os.getenv("WEB_LOGIN_CODE_TTL_MINUTES", "10"))
+    TRUST_WEBLOGIN_CLIENT_IP: bool = os.getenv("TRUST_WEBLOGIN_CLIENT_IP", "False").lower() == "true"
     
     # Возрast совершеннолетия в исламе
     ADULT_AGE: int = 12

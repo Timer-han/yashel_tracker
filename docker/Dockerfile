@@ -14,11 +14,16 @@ COPY requirements.txt .
 # Установка Python зависимостей
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Копирование кода приложения
-COPY . .
+# В образ входят только код бота, API и миграции.
+COPY app ./app
+COPY migrations ./migrations
+COPY main.py ./
 
 # Создание директорий для данных
 RUN mkdir -p /app/data
+
+# Внутренний порт веб-API (бот работает в том же процессе, без отдельного порта)
+EXPOSE 8000
 
 # Выполнение миграций при старте
 CMD ["python", "main.py"]

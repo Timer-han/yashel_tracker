@@ -1,0 +1,191 @@
+{
+  "common": {
+    "appName": "Yashel Tracker",
+    "tagline": "Calculate and make up missed prayers and fasts",
+    "save": "Save",
+    "saved": "Saved",
+    "cancel": "Cancel",
+    "loading": "Loading...",
+    "male": "Male",
+    "female": "Female",
+    "errorGeneric": "Something went wrong. Please try again."
+  },
+  "nav": {
+    "dashboard": "Home",
+    "prayers": "Prayers",
+    "fasting": "Fasting",
+    "statistics": "Statistics",
+    "settings": "Settings",
+    "moderator": "Moderator",
+    "admin": "Admin",
+    "login": "Log in",
+    "logout": "Log out"
+  },
+  "home": {
+    "heroTitle": "Yashel Tracker",
+    "heroSubtitle": "Calculate and make up missed prayers and fasts according to the Hanafi school — now on the web too, with the same account as your Telegram bot.",
+    "ctaLogin": "Log in and get started",
+    "featuresTitle": "What the site can do",
+    "features": {
+      "calculate": "Calculate the number of missed prayers and fasts",
+      "track": "Mark prayers and fasts as made up",
+      "statistics": "Track your progress and statistics",
+      "sameAccount": "One account shared with the Telegram bot — data stays in sync"
+    }
+  },
+  "login": {
+    "title": "Log in",
+    "subtitle": "Log in with the same account as your Telegram bot",
+    "widgetHint": "Click the button to log in with Telegram",
+    "or": "or",
+    "codeTitle": "Fallback: code from the bot",
+    "codeHint": "Send /weblogin to your bot in Telegram and it will send you a one-time code.",
+    "codePlaceholder": "Enter the 6-digit code",
+    "codeSubmit": "Log in with code",
+    "errors": {
+      "invalid_telegram_signature": "Could not verify the Telegram signature. Please try again.",
+      "invalid_or_expired_code": "The code is invalid or expired. Request a new one via /weblogin.",
+      "too_many_weblogin_attempts": "Too many attempts. Try again later or log in with Telegram.",
+      "generic": "Something went wrong. Please try again."
+    }
+  },
+  "dashboard": {
+    "title": "Home",
+    "welcome": "Peace be upon you, {name}!",
+    "recalculate": "Recalculate"
+  },
+  "onboarding": {
+    "title": "Registration",
+    "stepOf": "Step {current} of {total}",
+    "genderTitle": "Select your gender",
+    "genderHint": "Gender determines how prayers and fasts are calculated.",
+    "birthDateTitle": "Date of birth",
+    "birthDateLabel": "Date of birth",
+    "birthDateError": "Age must be between 8 and 100 lunar years.",
+    "cityTitle": "City",
+    "cityLabel": "City",
+    "cityPlaceholder": "e.g. Kazan",
+    "cityOptionalHint": "Optional, but helps with statistics and broadcasts.",
+    "next": "Next",
+    "back": "Back",
+    "submit": "Complete registration",
+    "errors": {
+      "generic": "Could not complete registration. Please try again."
+    }
+  },
+  "prayers": {
+    "title": "Prayers",
+    "calculateTitle": "Calculate missed prayers",
+    "maturityDateLabel": "Islamic maturity date",
+    "prayerStartDateLabel": "Date you started praying regularly",
+    "regularCycleLabel": "Regular hayd cycle",
+    "averageHaydLabel": "Average hayd length (days)",
+    "calculateButton": "Calculate",
+    "resultTitle": "Calculation result",
+    "totalLabel": "Total prayers",
+    "saveButton": "Save as current debt",
+    "saveSuccess": "Saved! You can start making them up.",
+    "trackingTitle": "Tracking progress",
+    "totalMissed": "Missed",
+    "completed": "Completed",
+    "remaining": "Remaining",
+    "addOne": "+1",
+    "removeOne": "-1",
+    "resetButton": "Reset everything",
+    "resetConfirm": "Really reset all prayer tracking? This cannot be undone.",
+    "noData": "No data yet — run the calculation above.",
+    "names": {
+      "fajr": "Fajr",
+      "zuhr": "Zuhr",
+      "asr": "Asr",
+      "maghrib": "Maghrib",
+      "isha": "Isha",
+      "witr": "Witr",
+      "zuhr_safar": "Zuhr (travel)",
+      "asr_safar": "Asr (travel)",
+      "isha_safar": "Isha (travel)"
+    },
+    "errors": {
+      "generic": "Could not run the calculation. Check the dates and try again."
+    }
+  },
+  "fasting": {
+    "title": "Fasting",
+    "betweenDatesTitle": "Calculate by date range",
+    "startDateLabel": "Maturity date",
+    "endDateLabel": "Date you started fasting",
+    "byYearsTitle": "Calculate by number of years",
+    "yearsLabel": "Number of years",
+    "calculateButton": "Calculate",
+    "resultLabel": "Fasting days to make up",
+    "trackingTitle": "Tracking progress",
+    "missedLabel": "Missed days",
+    "completedLabel": "Completed days",
+    "remainingLabel": "Remaining days",
+    "addMissed": "Add missed days",
+    "addOne": "+1",
+    "removeOne": "-1",
+    "errors": {
+      "generic": "Could not run the calculation. Check the dates and try again."
+    }
+  },
+  "statistics": {
+    "title": "Statistics",
+    "totalMissed": "Total missed",
+    "totalCompleted": "Total completed",
+    "totalRemaining": "Total remaining",
+    "byPrayerTitle": "By prayer type",
+    "exportButton": "Export data (JSON)",
+    "exportedFileName": "yashel-tracker-export.json"
+  },
+  "settings": {
+    "title": "Settings",
+    "profileTitle": "Profile",
+    "genderLabel": "Gender",
+    "cityLabel": "City",
+    "birthDateLabel": "Date of birth",
+    "notificationsTitle": "Notifications",
+    "notificationsLabel": "Daily reminders",
+    "savedMessage": "Changes saved."
+  },
+  "moderator": {
+    "title": "Platform statistics",
+    "totalRegistered": "Total registered",
+    "byGender": "By gender",
+    "byCity": "By city",
+    "byAgeGroup": "By age group",
+    "broadcastLink": "Broadcast",
+    "broadcastTitle": "Broadcast",
+    "filtersTitle": "Audience filters",
+    "genderFilterLabel": "Gender",
+    "cityFilterLabel": "City",
+    "minAgeLabel": "Min age",
+    "maxAgeLabel": "Max age",
+    "anyOption": "Any",
+    "messageLabel": "Message text",
+    "excludeDisabledLabel": "Skip users who disabled notifications",
+    "sendButton": "Send broadcast",
+    "resultLabel": "Sent {sent} of {total}, errors: {errors}",
+    "accessDenied": "Moderators and admins only."
+  },
+  "admin": {
+    "title": "Admin management",
+    "listTitle": "Current admins and moderators",
+    "addTitle": "Assign a role",
+    "telegramIdLabel": "Telegram ID",
+    "roleLabel": "Role",
+    "roleModerator": "Moderator",
+    "roleAdmin": "Admin",
+    "addButton": "Assign",
+    "removeButton": "Revoke",
+    "noAdmins": "No admins yet.",
+    "accessDenied": "Admins only.",
+    "errors": {
+      "invalid_role": "Invalid role.",
+      "already_an_admin": "This user is already an admin or moderator.",
+      "cannot_remove_self": "You can't revoke your own access.",
+      "not_an_admin": "This user is not an admin or moderator.",
+      "generic": "Could not complete the action."
+    }
+  }
+}

@@ -21,6 +21,7 @@ from ....core.services.calculation_service import CalculationService
 from ....core.services.prayer_service import PrayerService
 from ....core.services.user_service import UserService
 from ....core.config import config, escape_markdown
+from ....core.i18n import menu_variants
 from ...states.prayer_calculation import PrayerCalculationStates
 from ...utils.date_utils import parse_date, format_date
 
@@ -34,7 +35,7 @@ user_service = UserService()
 # НАЧАЛЬНЫЙ ОБРАБОТЧИК
 # ======================================
 
-@router.message(F.text == "🔢 Расчет намазов")
+@router.message(F.text.in_(menu_variants("menu.calculate_prayers")))
 async def start_prayer_calculation(message: Message, state: FSMContext):
     """Начало расчета намазов"""
     await state.clear()

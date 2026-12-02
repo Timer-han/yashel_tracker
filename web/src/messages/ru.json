@@ -1,0 +1,191 @@
+{
+  "common": {
+    "appName": "Яшел Трекер",
+    "tagline": "Считай и восполняй пропущенные намазы и посты",
+    "save": "Сохранить",
+    "saved": "Сохранено",
+    "cancel": "Отмена",
+    "loading": "Загрузка...",
+    "male": "Мужской",
+    "female": "Женский",
+    "errorGeneric": "Что-то пошло не так. Попробуйте ещё раз."
+  },
+  "nav": {
+    "dashboard": "Главная",
+    "prayers": "Намазы",
+    "fasting": "Посты",
+    "statistics": "Статистика",
+    "settings": "Настройки",
+    "moderator": "Модератор",
+    "admin": "Админ",
+    "login": "Войти",
+    "logout": "Выйти"
+  },
+  "home": {
+    "heroTitle": "Яшел Трекер",
+    "heroSubtitle": "Считай и восполняй пропущенные намазы и посты по ханафитскому мазхабу — теперь и на сайте, с тем же аккаунтом, что в Telegram-боте.",
+    "ctaLogin": "Войти и начать",
+    "featuresTitle": "Что умеет сайт",
+    "features": {
+      "calculate": "Рассчитать количество пропущенных намазов и постов",
+      "track": "Отмечать восполненные намазы и посты",
+      "statistics": "Следить за прогрессом и статистикой",
+      "sameAccount": "Один аккаунт с Telegram-ботом — данные синхронизированы"
+    }
+  },
+  "login": {
+    "title": "Вход",
+    "subtitle": "Войдите тем же аккаунтом, что и в Telegram-боте",
+    "widgetHint": "Нажмите кнопку, чтобы войти через Telegram",
+    "or": "или",
+    "codeTitle": "Запасной способ: код из бота",
+    "codeHint": "Отправьте команду /weblogin вашему боту в Telegram, и он пришлёт одноразовый код.",
+    "codePlaceholder": "Введите 6-значный код",
+    "codeSubmit": "Войти по коду",
+    "errors": {
+      "invalid_telegram_signature": "Не удалось проверить подпись Telegram. Попробуйте снова.",
+      "invalid_or_expired_code": "Код неверен или истёк. Запросите новый через /weblogin.",
+      "too_many_weblogin_attempts": "Слишком много попыток. Попробуйте позже или войдите через Telegram.",
+      "generic": "Что-то пошло не так. Попробуйте ещё раз."
+    }
+  },
+  "dashboard": {
+    "title": "Главная",
+    "welcome": "Ассаляму алейкум, {name}!",
+    "recalculate": "Пересчитать"
+  },
+  "onboarding": {
+    "title": "Регистрация",
+    "stepOf": "Шаг {current} из {total}",
+    "genderTitle": "Укажите пол",
+    "genderHint": "От пола зависит способ расчёта намазов и постов.",
+    "birthDateTitle": "Дата рождения",
+    "birthDateLabel": "Дата рождения",
+    "birthDateError": "Возраст должен быть от 8 до 100 лунных лет.",
+    "cityTitle": "Город",
+    "cityLabel": "Город проживания",
+    "cityPlaceholder": "Например: Казань",
+    "cityOptionalHint": "Необязательно, но помогает в статистике и рассылках.",
+    "next": "Далее",
+    "back": "Назад",
+    "submit": "Завершить регистрацию",
+    "errors": {
+      "generic": "Не удалось завершить регистрацию. Попробуйте ещё раз."
+    }
+  },
+  "prayers": {
+    "title": "Намазы",
+    "calculateTitle": "Расчёт пропущенных намазов",
+    "maturityDateLabel": "Дата совершеннолетия по исламу",
+    "prayerStartDateLabel": "Дата начала регулярных намазов",
+    "regularCycleLabel": "Регулярный цикл хайда",
+    "averageHaydLabel": "Средняя продолжительность хайда (дней)",
+    "calculateButton": "Рассчитать",
+    "resultTitle": "Результат расчёта",
+    "totalLabel": "Всего намазов",
+    "saveButton": "Сохранить как текущий долг",
+    "saveSuccess": "Сохранено! Можно начинать восполнять.",
+    "trackingTitle": "Учёт восполнения",
+    "totalMissed": "Пропущено",
+    "completed": "Восполнено",
+    "remaining": "Осталось",
+    "addOne": "+1",
+    "removeOne": "-1",
+    "resetButton": "Сбросить всё",
+    "resetConfirm": "Точно сбросить весь учёт намазов? Это нельзя отменить.",
+    "noData": "Данных пока нет — выполните расчёт выше.",
+    "names": {
+      "fajr": "Фаджр",
+      "zuhr": "Зухр",
+      "asr": "Аср",
+      "maghrib": "Магриб",
+      "isha": "Иша",
+      "witr": "Витр",
+      "zuhr_safar": "Зухр сафар",
+      "asr_safar": "Аср сафар",
+      "isha_safar": "Иша сафар"
+    },
+    "errors": {
+      "generic": "Не удалось выполнить расчёт. Проверьте даты и попробуйте снова."
+    }
+  },
+  "fasting": {
+    "title": "Посты",
+    "betweenDatesTitle": "Расчёт по датам",
+    "startDateLabel": "Дата совершеннолетия",
+    "endDateLabel": "Дата начала постов",
+    "byYearsTitle": "Расчёт по количеству лет",
+    "yearsLabel": "Количество лет",
+    "calculateButton": "Рассчитать",
+    "resultLabel": "Дней постов к восполнению",
+    "trackingTitle": "Учёт восполнения",
+    "missedLabel": "Пропущено дней",
+    "completedLabel": "Восполнено дней",
+    "remainingLabel": "Осталось дней",
+    "addMissed": "Добавить пропущенные",
+    "addOne": "+1",
+    "removeOne": "-1",
+    "errors": {
+      "generic": "Не удалось выполнить расчёт. Проверьте даты и попробуйте снова."
+    }
+  },
+  "statistics": {
+    "title": "Статистика",
+    "totalMissed": "Всего пропущено",
+    "totalCompleted": "Всего восполнено",
+    "totalRemaining": "Осталось восполнить",
+    "byPrayerTitle": "По видам намазов",
+    "exportButton": "Экспортировать данные (JSON)",
+    "exportedFileName": "yashel-tracker-export.json"
+  },
+  "settings": {
+    "title": "Настройки",
+    "profileTitle": "Профиль",
+    "genderLabel": "Пол",
+    "cityLabel": "Город",
+    "birthDateLabel": "Дата рождения",
+    "notificationsTitle": "Уведомления",
+    "notificationsLabel": "Ежедневные напоминания",
+    "savedMessage": "Изменения сохранены."
+  },
+  "moderator": {
+    "title": "Статистика платформы",
+    "totalRegistered": "Всего зарегистрировано",
+    "byGender": "По полу",
+    "byCity": "По городам",
+    "byAgeGroup": "По возрастным группам",
+    "broadcastLink": "Рассылка",
+    "broadcastTitle": "Рассылка",
+    "filtersTitle": "Фильтры аудитории",
+    "genderFilterLabel": "Пол",
+    "cityFilterLabel": "Город",
+    "minAgeLabel": "Возраст от",
+    "maxAgeLabel": "Возраст до",
+    "anyOption": "Любой",
+    "messageLabel": "Текст сообщения",
+    "excludeDisabledLabel": "Не отправлять отключившим уведомления",
+    "sendButton": "Отправить рассылку",
+    "resultLabel": "Отправлено: {sent} из {total}, ошибок: {errors}",
+    "accessDenied": "Доступ только для модераторов и администраторов."
+  },
+  "admin": {
+    "title": "Управление администраторами",
+    "listTitle": "Текущие администраторы и модераторы",
+    "addTitle": "Назначить роль",
+    "telegramIdLabel": "Telegram ID",
+    "roleLabel": "Роль",
+    "roleModerator": "Модератор",
+    "roleAdmin": "Администратор",
+    "addButton": "Назначить",
+    "removeButton": "Снять права",
+    "noAdmins": "Список администраторов пуст.",
+    "accessDenied": "Доступ только для администраторов.",
+    "errors": {
+      "invalid_role": "Недопустимая роль.",
+      "already_an_admin": "Этот пользователь уже администратор или модератор.",
+      "cannot_remove_self": "Нельзя снять права с самого себя.",
+      "not_an_admin": "Этот пользователь не администратор и не модератор.",
+      "generic": "Не удалось выполнить действие."
+    }
+  }
+}

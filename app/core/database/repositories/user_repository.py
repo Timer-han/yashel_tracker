@@ -14,22 +14,22 @@ class UserRepository:
         try:
             cursor = await connection.execute("""
                 INSERT INTO users (
-                    telegram_id, username, gender, birth_date, city, role, 
+                    telegram_id, username, gender, birth_date, city, role,
                     is_registered, prayer_start_date, adult_date, last_activity,
                     fasting_missed_days, fasting_completed_days,
                     hayd_average_days, childbirth_count, childbirth_data,
-                    daily_notifications_enabled
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    daily_notifications_enabled, language_code
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
-                user.telegram_id, user.username, user.gender, 
+                user.telegram_id, user.username, user.gender,
                 user.birth_date.isoformat() if user.birth_date else None,
-                user.city, user.role, user.is_registered, 
+                user.city, user.role, user.is_registered,
                 user.prayer_start_date.isoformat() if user.prayer_start_date else None,
                 user.adult_date.isoformat() if user.adult_date else None,
                 user.last_activity,
                 user.fasting_missed_days, user.fasting_completed_days,
                 user.hayd_average_days, user.childbirth_count, user.childbirth_data,
-                user.daily_notifications_enabled
+                user.daily_notifications_enabled, user.language_code
             ))
             await connection.commit()
             return cursor.lastrowid
@@ -66,7 +66,8 @@ class UserRepository:
                 hayd_average_days=dict_row.get('hayd_average_days'),
                 childbirth_count=dict_row.get('childbirth_count', 0),
                 childbirth_data=dict_row.get('childbirth_data'),
-                daily_notifications_enabled=dict_row.get('daily_notifications_enabled', 1)
+                daily_notifications_enabled=dict_row.get('daily_notifications_enabled', 1),
+                language_code=dict_row.get('language_code') or 'ru'
             )
         finally:
             await connection.close()
@@ -159,7 +160,8 @@ class UserRepository:
                         hayd_average_days=dict_row.get('hayd_average_days'),
                         childbirth_count=dict_row.get('childbirth_count', 0),
                         childbirth_data=dict_row.get('childbirth_data'),
-                        daily_notifications_enabled=dict_row.get('daily_notifications_enabled', 1)
+                        daily_notifications_enabled=dict_row.get('daily_notifications_enabled', 1),
+                        language_code=dict_row.get('language_code') or 'ru'
                     )
                     
                     # Фильтрация по возрасту на уровне Python

@@ -1,0 +1,167 @@
+@import "tailwindcss";
+
+:root {
+  /* Light theme -- warm ivory paired with deep jade-green and gold */
+  --background: #f9f7f0;
+  --surface: #ffffff;
+  --surface-raised: #f2efe2;
+  --foreground: #11201a;
+  --muted: #5e6b64;
+  --border: #e2ddc9;
+}
+
+.dark {
+  /* Dark theme -- near-black with a cool green undertone */
+  --background: #070b09;
+  --surface: #0d1411;
+  --surface-raised: #131c18;
+  --foreground: #e9f1ec;
+  --muted: #889a92;
+  --border: #1c2723;
+}
+
+:root {
+  /* Brand green -- a cooler, deeper jade rather than a neon emerald */
+  --primary-50: #eaf6f1;
+  --primary-100: #cce8da;
+  --primary-200: #9adfc0;
+  --primary-300: #62c397;
+  --primary-400: #379b76;
+  --primary-500: #1f7d5e;
+  --primary-600: #166049;
+  --primary-700: #114a39;
+  --primary-800: #0c372a;
+  --primary-900: #07221a;
+
+  /* Gold accent */
+  --gold-300: #f0dca0;
+  --gold-400: #ddbb66;
+  --gold-500: #c79a3c;
+  --gold-600: #a37c2a;
+  --gold-700: #7d5f20;
+
+  /* Silver accent */
+  --silver-300: #e6e9ec;
+  --silver-400: #c5cbd2;
+  --silver-500: #9da6b0;
+  --silver-600: #757e88;
+  --silver-700: #5a626b;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+
+  --color-primary-50: var(--primary-50);
+  --color-primary-100: var(--primary-100);
+  --color-primary-200: var(--primary-200);
+  --color-primary-300: var(--primary-300);
+  --color-primary-400: var(--primary-400);
+  --color-primary-500: var(--primary-500);
+  --color-primary-600: var(--primary-600);
+  --color-primary-700: var(--primary-700);
+  --color-primary-800: var(--primary-800);
+  --color-primary-900: var(--primary-900);
+
+  --color-gold-300: var(--gold-300);
+  --color-gold-400: var(--gold-400);
+  --color-gold-500: var(--gold-500);
+  --color-gold-600: var(--gold-600);
+  --color-gold-700: var(--gold-700);
+
+  --color-silver-300: var(--silver-300);
+  --color-silver-400: var(--silver-400);
+  --color-silver-500: var(--silver-500);
+  --color-silver-600: var(--silver-600);
+  --color-silver-700: var(--silver-700);
+
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+
+  --animate-fade-up: fade-up 0.6s ease-out both;
+  --animate-shimmer: shimmer 2.6s linear infinite;
+  --animate-drift: drift 26s ease-in-out infinite alternate;
+}
+
+@keyframes drift {
+  0% {
+    transform: translate(0%, 0%) scale(1);
+  }
+  50% {
+    transform: translate(2.5%, -3%) scale(1.08);
+  }
+  100% {
+    transform: translate(-2%, 2%) scale(1.03);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Soft glow accents -- a blend of brand green and gold, used sparingly on
+   primary CTAs and active states. Tuned to be subtle rather than neon. */
+.shadow-glow {
+  box-shadow:
+    0 0 22px -4px color-mix(in srgb, var(--primary-400) 45%, transparent),
+    0 0 10px -2px color-mix(in srgb, var(--gold-500) 35%, transparent);
+}
+
+.shadow-glow-sm {
+  box-shadow: 0 0 12px -2px color-mix(in srgb, var(--primary-400) 40%, transparent);
+}
+
+.text-glow {
+  text-shadow: 0 0 18px color-mix(in srgb, var(--primary-300) 45%, transparent);
+}
+
+/* Green -> gold -> green gradient text, used on hero headings */
+.text-gradient-brand {
+  background-image: linear-gradient(
+    90deg,
+    var(--primary-300),
+    var(--gold-400),
+    var(--primary-300)
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+/* Slow gold shimmer sweep, layered under .text-gradient-brand or on its own */
+.shimmer-gold {
+  background-image: linear-gradient(
+    100deg,
+    transparent 35%,
+    color-mix(in srgb, var(--gold-300) 70%, transparent) 50%,
+    transparent 65%
+  );
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}

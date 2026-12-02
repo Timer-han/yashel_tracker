@@ -13,6 +13,7 @@ from ...keyboards.user.registration import (
 from ...keyboards.user.main_menu import get_main_menu_keyboard, get_moderator_menu_keyboard, get_admin_menu_keyboard
 from ....core.services.user_service import UserService
 from ....core.config import config, escape_markdown
+from ....core.i18n import t
 from ...states.registration import RegistrationStates
 from ...utils.text_messages import text_message
 
@@ -481,12 +482,19 @@ async def finalize_registration(callback: CallbackQuery, state: FSMContext):
         
         # Выбираем клавиатуру в зависимости от роли
         role_keyboards = {
-            config.Roles.ADMIN: (get_admin_menu_keyboard(), "👑 Панель администратора"),
-            config.Roles.MODERATOR: (get_moderator_menu_keyboard(), "👮 Панель модератора"),
+            config.Roles.ADMIN: (
+                get_admin_menu_keyboard(user.language_code),
+                t("start.menu_title.admin", user.language_code),
+            ),
+            config.Roles.MODERATOR: (
+                get_moderator_menu_keyboard(user.language_code),
+                t("start.menu_title.moderator", user.language_code),
+            ),
         }
-        
+
         keyboard, welcome_text = role_keyboards.get(
-            user.role, (get_main_menu_keyboard(), "🏠 Главное меню")
+            user.role,
+            (get_main_menu_keyboard(user.language_code), t("start.menu_title.user", user.language_code)),
         )
         
         await callback.message.answer(

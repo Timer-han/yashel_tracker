@@ -12,13 +12,14 @@ from ....core.services.fasting_calculation_service import FastingCalculationServ
 from ....core.services.user_service import UserService
 from ...states.fasting import FastingStates
 from ....core.config import config, escape_markdown
+from ....core.i18n import menu_variants
 from ...utils.date_utils import parse_date, format_date
 
 router = Router()
 fasting_calc_service = FastingCalculationService()
 user_service = UserService()
 
-@router.message(F.text == "📿 Посты")
+@router.message(F.text.in_(menu_variants("menu.fasting")))
 async def show_fasting_menu(message: Message, state: FSMContext):
     """Показ меню постов"""
     await state.clear()

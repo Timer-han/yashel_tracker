@@ -13,9 +13,35 @@ services:
       - ADMIN_IDS=${ADMIN_IDS}
       - DATABASE_URL=sqlite:///data/yashel_tracker.db
       - DEBUG=${DEBUG:-False}
+      - API_PORT=${API_PORT:-8000}
+      - WEB_APP_URL=${WEB_APP_URL}
+      - SESSION_SECRET_KEY=${SESSION_SECRET_KEY}
+      - WEB_LOGIN_CODE_TTL_MINUTES=${WEB_LOGIN_CODE_TTL_MINUTES:-10}
+      - TRUST_WEBLOGIN_CLIENT_IP=${TRUST_WEBLOGIN_CLIENT_IP:-False}
     volumes:
       - bot_data:/app/data
       - ./logs:/app/logs
+    networks:
+      - yashel_network
+    # No host port published here -- the API is only reachable from the web
+    # container over the internal Docker network (see yashel_tracker_web below).
+
+  yashel_tracker_web:
+    build:
+      context: ../web
+      dockerfile: Dockerfile
+      args:
+        # These are baked in at build time (next.config.ts rewrites() and
+        # NEXT_PUBLIC_* vars are resolved during `next build`, not at container
+        # start) -- runtime `environment:` alone would not reach them.
+        API_INTERNAL_URL: http://yashel_tracker:8000
+        NEXT_PUBLIC_TELEGRAM_BOT_USERNAME: ${BOT_USERNAME}
+    container_name: yashel_tracker_web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3001"
+    depends_on:
+      - yashel_tracker
     networks:
       - yashel_network
 
@@ -25,3 +51,9 @@ volumes:
 networks:
   yashel_network:
     driver: bridge
+    driver_opts:
+      # Explicit MTU works around a common symptom on WSL2/VM/VPN hosts where the
+      # default bridge MTU is wrong: TCP handshake succeeds (small packets) but
+      # any real HTTP request/response resets the connection. Lower this further
+      # (e.g. 1400) if 1450 doesn't help.
+      com.docker.network.driver.mtu: 1450

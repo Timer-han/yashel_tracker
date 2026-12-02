@@ -21,6 +21,10 @@ class DatabaseConnection:
         """Инициализация базы данных"""
         connection = await self.get_connection()
         try:
+            # WAL снижает SQLITE_BUSY при конкурентных корутинах бота и веб-API
+            # в едином процессе (см. docs/website-plan-ru.md)
+            await connection.execute("PRAGMA journal_mode=WAL")
+
             # Создание таблицы пользователей (исправленная структура)
             await connection.execute("""
                 CREATE TABLE IF NOT EXISTS users (
@@ -55,7 +59,17 @@ class DatabaseConnection:
             except:
                 # Поле уже существует
                 pass
-            
+
+            # Добавляем поле language_code если его нет (язык интерфейса бота и сайта)
+            try:
+                await connection.execute("""
+                    ALTER TABLE users ADD COLUMN language_code TEXT DEFAULT 'ru'
+                """)
+                logger.info("Добавлено поле language_code в таблицу users")
+            except:
+                # Поле уже существует
+                pass
+
             # Создание таблицы намазов
             await connection.execute("""
                 CREATE TABLE IF NOT EXISTS prayers (
@@ -100,9 +114,28 @@ class DatabaseConnection:
                 )
             """)
             
+            # Создание таблицы одноразовых кодов для входа на сайт через бота
+            await connection.execute("""
+                CREATE TABLE IF NOT EXISTS web_login_codes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    telegram_id INTEGER NOT NULL,
+                    code TEXT NOT NULL,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    expires_at DATETIME NOT NULL,
+                    used_at DATETIME DEFAULT NULL,
+                    FOREIGN KEY (telegram_id) REFERENCES users (telegram_id)
+                )
+            """)
+
             # Создание индексов
             await connection.execute("""
                 CREATE INDEX IF NOT EXISTS idx_users_telegram_id ON users(telegram_id)
+            """)
+            await connection.execute("""
+                CREATE INDEX IF NOT EXISTS idx_web_login_codes_code ON web_login_codes(code)
+            """)
+            await connection.execute("""
+                CREATE INDEX IF NOT EXISTS idx_web_login_codes_telegram_id ON web_login_codes(telegram_id)
             """)
             await connection.execute("""
                 CREATE INDEX IF NOT EXISTS idx_prayers_user_id ON prayers(user_id)

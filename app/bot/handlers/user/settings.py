@@ -13,6 +13,7 @@ from ...keyboards.user.registration import get_gender_keyboard, get_gender_inlin
 from ....core.config import escape_markdown
 from ....core.services.user_service import UserService
 from ....core.services.prayer_service import PrayerService
+from ....core.i18n import menu_variants
 from ...states.settings import SettingsStates
 from ...utils.text_messages import text_message
 
@@ -21,7 +22,7 @@ router = Router()
 user_service = UserService()
 prayer_service = PrayerService()
 
-@router.message(F.text == "⚙️ Настройки")
+@router.message(F.text.in_(menu_variants("menu.settings")))
 async def show_settings(message: Message):
     """Показ настроек"""
     user = await user_service.get_or_create_user(message.from_user.id)

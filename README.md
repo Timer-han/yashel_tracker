@@ -86,7 +86,7 @@ git clone <repository_url>
 cd yashel_tracker
 ```
 
-2. Создайте файл `.env` в корневой директории:
+2. Создайте файл `docker/.env` (именно там, рядом с `docker-compose.yml` — Docker Compose ищет `.env` в директории compose-файла, а не в корне репозитория; полный список переменных, включая настройки сайта — в `.env.example`):
 ```env
 BOT_TOKEN=your_telegram_bot_token
 ADMIN_IDS=123456789,987654321
@@ -100,6 +100,8 @@ cd docker
 docker-compose up -d
 ```
 
+Это поднимает два контейнера: `yashel_tracker` (бот + веб-API в одном процессе) и `yashel_tracker_web` (сайт на Next.js, `web/`, языки ru/tt/en). Подробности по дизайну сайта — `docs/website-plan-ru.md`, по деплою и привязке домена — `docs/deployment.md`.
+
 ### Вариант 2: Локальный запуск
 
 1. Установите зависимости:
@@ -107,7 +109,13 @@ docker-compose up -d
 pip install -r requirements.txt
 ```
 
-2. Создайте файл `.env` (как в варианте 1)
+2. Создайте файл `.env` в корне репозитория (для локального запуска `.env` должен быть именно в корне — это касается только Варианта 2; для Docker см. Вариант 1 выше, там `.env` нужен в `docker/`):
+```env
+BOT_TOKEN=your_telegram_bot_token
+ADMIN_IDS=123456789,987654321
+DATABASE_URL=sqlite:///data/yashel_tracker.db
+DEBUG=False
+```
 
 3. При необходимости выполните миграцию БД:
 ```bash
