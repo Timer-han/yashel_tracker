@@ -1,4 +1,4 @@
-from typing import Optional, List
+from typing import Literal, Optional, List
 import datetime
 from ...date_utils import calculate_age
 from ..connection import db_manager
@@ -8,6 +8,19 @@ logger = logging.getLogger(__name__)
 
 class UserRepository:
     """Репозиторий для работы с пользователями"""
+
+    async def change_fasting_days(self, telegram_id: int, counter: Literal['completed', 'missed'], change: int) -> None:
+        column = {'completed': 'fasting_completed_days', 'missed': 'fasting_missed_days'}[counter]
+        connection = await db_manager.get_connection()
+        try:
+            await connection.execute(f"""
+                UPDATE users SET {column} = MAX(0, COALESCE({column}, 0) + ?),
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE telegram_id = ?
+            """, (change, telegram_id))
+            await connection.commit()
+        finally:
+            await connection.close()
     
     async def create_user(self, user: User) -> Optional[int]:
         """Создание пользователя"""

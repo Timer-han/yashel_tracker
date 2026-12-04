@@ -8,6 +8,7 @@ from ...keyboards.user.fasting import (
     get_female_fasting_calculation_method_keyboard,
     get_fasting_confirmation_keyboard
 )
+from ....core.database.repositories.user_repository import UserRepository
 from ....core.services.fasting_calculation_service import FastingCalculationService
 from ....core.services.user_service import UserService
 from ...states.fasting import FastingStates
@@ -34,28 +35,31 @@ async def show_fasting_menu(message: Message, state: FSMContext):
         )
         return
     
-    # Получаем статистику постов
+    await message.answer(
+        fasting_menu_text(user),
+        reply_markup=get_fasting_keyboard(),
+        parse_mode="MarkdownV2",
+    )
+
+
+def fasting_menu_text(user) -> str:
     missed_days = user.fasting_missed_days or 0
     completed_days = user.fasting_completed_days or 0
     remaining_days = max(0, missed_days - completed_days)
-    
+
     stats_text = (
         "📿 *Посты*\n\n"
         f"📝 Пропущено дней: *{missed_days}*\n"
         f"✅ Восполнено дней: *{completed_days}*\n"
         f"⏳ Осталось: *{remaining_days}*\n"
     )
-    
+
     if missed_days > 0:
         progress = (completed_days / missed_days) * 100
-        progress_bar = "▓" * int(progress / 10) + "░" * (10 - int(progress / 10))
+        filled = min(10, max(0, int(progress / 10)))
+        progress_bar = "▓" * filled + "░" * (10 - filled)
         stats_text += escape_markdown(f"\n📊 Прогресс: [{progress_bar}] {progress:.1f}%")
-    
-    await message.answer(
-        stats_text,
-        reply_markup=get_fasting_keyboard(),
-        parse_mode="MarkdownV2"
-    )
+    return stats_text
 
 @router.callback_query(F.data == "fast_calculate")
 async def start_fast_calculation(callback: CallbackQuery, state: FSMContext):
@@ -292,7 +296,6 @@ async def save_calculation_result(callback: CallbackQuery, state: FSMContext):
     fasting_days = data.get('calculation_result', 0)
     
     # Сохраняем в базу данных
-    from ....core.database.repositories.user_repository import UserRepository
     user_repo = UserRepository()
     
     success = await user_repo.update_user(
@@ -319,7 +322,7 @@ async def cancel_calculation(callback: CallbackQuery, state: FSMContext):
     await callback.message.edit_text("❌ Расчет отменен.")
     await state.clear()
 
-@router.callback_query(F.data.startswith("fast_"))
+@router.callback_query(F.data.in_({"fast_completed", "fast_missed", "fast_stats", "fast_reset"}))
 async def handle_fasting_actions(callback: CallbackQuery):
     """Обработка действий с постами"""
     action = callback.data.split("_")[1]
@@ -330,33 +333,13 @@ async def handle_fasting_actions(callback: CallbackQuery):
         await callback.answer("❌ Сначала пройдите регистрацию", show_alert=True)
         return
     
-    from ....core.database.repositories.user_repository import UserRepository
     user_repo = UserRepository()
     
-    if action == "completed":
-        # Увеличиваем восполненные дни
-        new_completed = user.fasting_completed_days + 1
-        await user_repo.update_user(
-            telegram_id=callback.from_user.id,
-            fasting_completed_days=new_completed
-        )
-        
-        # Получаем обновленные данные
+    if action in {"completed", "missed"}:
+        await user_repo.change_fasting_days(callback.from_user.id, action, 1)
         updated_user = await user_service.get_or_create_user(callback.from_user.id)
-        await send_fasting_action_message_and_update_menu(callback, "completed", updated_user)
-        
-    elif action == "missed":
-        # Увеличиваем пропущенные дни
-        new_missed = user.fasting_missed_days + 1
-        await user_repo.update_user(
-            telegram_id=callback.from_user.id,
-            fasting_missed_days=new_missed
-        )
-        
-        # Получаем обновленные данные
-        updated_user = await user_service.get_or_create_user(callback.from_user.id)
-        await send_fasting_action_message_and_update_menu(callback, "missed", updated_user)
-    
+        await send_fasting_action_message_and_update_menu(callback, action, updated_user)
+
     elif action == "stats":
         # Показываем детальную статистику
         missed_days = user.fasting_missed_days or 0
@@ -444,25 +427,13 @@ async def handle_fast_adjustment(callback: CallbackQuery):
         await callback.answer("❌ Сначала пройдите регистрацию", show_alert=True)
         return
     
-    from ....core.database.repositories.user_repository import UserRepository
     user_repo = UserRepository()
     
-    if action_type == "completed":
-        # Увеличиваем восполненные дни
-        new_completed = user.fasting_completed_days + amount
-        await user_repo.update_user(
-            telegram_id=callback.from_user.id,
-            fasting_completed_days=new_completed
-        )
-        
-    elif action_type == "missed":
-        # Увеличиваем пропущенные дни
-        new_missed = user.fasting_missed_days + amount
-        await user_repo.update_user(
-            telegram_id=callback.from_user.id,
-            fasting_missed_days=new_missed
-        )
-    
+    if action_type not in {"completed", "missed"} or amount <= 0:
+        await callback.answer("❌ Ошибка данных", show_alert=True)
+        return
+    await user_repo.change_fasting_days(callback.from_user.id, action_type, amount)
+
     # Получаем обновленные данные и отправляем уведомление
     updated_user = await user_service.get_or_create_user(callback.from_user.id)
     await send_fasting_action_message_and_update_menu(callback, action_type, updated_user, amount)
@@ -470,7 +441,14 @@ async def handle_fast_adjustment(callback: CallbackQuery):
 @router.callback_query(F.data == "fast_done")
 async def finish_fast_actions(callback: CallbackQuery):
     """Завершение работы с постами"""
-    await show_fasting_menu(callback.message)
+    user = await user_service.get_or_create_user(callback.from_user.id)
+    if not user.is_registered:
+        await callback.answer("❌ Сначала пройдите регистрацию", show_alert=True)
+        return
+    await callback.answer()
+    await callback.message.edit_text(
+        fasting_menu_text(user), reply_markup=get_fasting_keyboard(), parse_mode="MarkdownV2",
+    )
 
 async def send_fasting_action_message_and_update_menu(callback_query, action_type: str, user_data, amount: int = 1):
     """Отправка уведомления о действии и обновление меню постов"""

@@ -1,3 +1,8 @@
+import asyncio
+
+from httpx import ASGITransport, AsyncClient
+
+
 async def test_calculate_between_dates_is_public(temp_db, monkeypatch):
     from .conftest import make_client
     client = make_client(monkeypatch)
@@ -65,3 +70,17 @@ async def test_fasting_get_requires_authentication(temp_db, monkeypatch):
     response = client.get("/api/fasting")
 
     assert response.status_code == 401
+
+
+async def test_concurrent_fasting_updates_do_not_lose_days(authed_client):
+    client, _ = authed_client
+    async with AsyncClient(
+        transport=ASGITransport(app=client.app), base_url="https://testserver", cookies=client.cookies,
+    ) as asynchronous_client:
+        responses = await asyncio.gather(*(
+            asynchronous_client.post("/api/fasting/missed", json={"change": 3})
+            for _ in range(6)
+        ))
+
+    assert all(response.status_code == 200 for response in responses)
+    assert client.get("/api/fasting").json()["fasting_missed_days"] == 18

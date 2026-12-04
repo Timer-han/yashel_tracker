@@ -51,8 +51,7 @@ async def get_fasting(user: User = Depends(get_current_user)):
 
 @router.patch("", response_model=FastingResponse)
 async def update_fasting(payload: FastingUpdateRequest, user: User = Depends(get_current_user)):
-    new_completed = max(0, user.fasting_completed_days + payload.change)
-    await _user_repo.update_user(telegram_id=user.telegram_id, fasting_completed_days=new_completed)
+    await _user_repo.change_fasting_days(user.telegram_id, 'completed', payload.change)
 
     updated = await _user_repo.get_user_by_telegram_id(user.telegram_id)
     return _user_to_response(updated)
@@ -60,8 +59,7 @@ async def update_fasting(payload: FastingUpdateRequest, user: User = Depends(get
 
 @router.post("/missed", response_model=FastingResponse)
 async def set_missed_days(payload: FastingUpdateRequest, user: User = Depends(get_current_user)):
-    new_missed = max(0, user.fasting_missed_days + payload.change)
-    await _user_repo.update_user(telegram_id=user.telegram_id, fasting_missed_days=new_missed)
+    await _user_repo.change_fasting_days(user.telegram_id, 'missed', payload.change)
 
     updated = await _user_repo.get_user_by_telegram_id(user.telegram_id)
     return _user_to_response(updated)
