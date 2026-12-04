@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 
+import { AccountLoadError } from "@/components/account-load-error";
 import { AppNav } from "@/components/app-nav";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -22,6 +23,8 @@ export default function BroadcastPage() {
   const [excludeDisabled, setExcludeDisabled] = useState(true);
   const [result, setResult] = useState<{ sent: number; errors: number; total_users: number } | null>(null);
   const [sending, setSending] = useState(false);
+
+  if (state.status === "error") return <AccountLoadError />;
 
   if (state.status !== "authenticated") {
     return null;

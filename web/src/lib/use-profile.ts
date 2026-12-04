@@ -9,7 +9,8 @@ import { fetchProfile, type Profile } from "./profile";
 type State =
   | { status: "loading"; profile: null }
   | { status: "ready"; profile: Profile }
-  | { status: "unauthenticated"; profile: null };
+  | { status: "unauthenticated"; profile: null }
+  | { status: "error"; profile: null };
 
 export function useProfile(): State {
   const router = useRouter();
@@ -27,6 +28,8 @@ export function useProfile(): State {
         if (error instanceof ApiRequestError && error.status === 401) {
           setState({ status: "unauthenticated", profile: null });
           router.push("/login");
+        } else {
+          setState({ status: "error", profile: null });
         }
       });
 

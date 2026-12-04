@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 
+import { AccountLoadError } from "@/components/account-load-error";
 import { AppNav } from "@/components/app-nav";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -11,6 +12,8 @@ import { useProfile } from "@/lib/use-profile";
 
 export default function SettingsPage() {
   const state = useProfile();
+
+  if (state.status === "error") return <AccountLoadError />;
 
   if (state.status !== "ready") {
     return null;

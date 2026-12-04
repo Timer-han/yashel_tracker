@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 
+import { AccountLoadError } from "@/components/account-load-error";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useRouter } from "@/i18n/navigation";
@@ -25,6 +26,8 @@ export default function OnboardingPage() {
   const [city, setCity] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  if (state.status === "error") return <AccountLoadError />;
 
   if (state.status !== "authenticated") {
     return null;

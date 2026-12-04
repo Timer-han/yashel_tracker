@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 
+import { AccountLoadError } from "@/components/account-load-error";
 import { AppNav } from "@/components/app-nav";
 import { PrayerCalculator } from "@/components/prayer-calculator";
 import { PrayerTrackingGrid } from "@/components/prayer-tracking-grid";
@@ -12,6 +13,8 @@ export default function PrayersPage() {
   const t = useTranslations("prayers");
   const state = useProfile();
   const [refreshKey, setRefreshKey] = useState(0);
+
+  if (state.status === "error") return <AccountLoadError />;
 
   if (state.status !== "ready") {
     return null;

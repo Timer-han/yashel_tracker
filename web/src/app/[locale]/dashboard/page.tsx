@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
+import { AccountLoadError } from "@/components/account-load-error";
 import { AppNav } from "@/components/app-nav";
 import { FastingCalculator } from "@/components/fasting-calculator";
 import { FastingTrackingWidget } from "@/components/fasting-tracking-widget";
@@ -40,6 +41,8 @@ export default function DashboardPage() {
     // prayerRefreshKey/fastingRefreshKey deliberately re-run this check after a
     // calculator saves, so the section flips from "calculate" to "track" live.
   }, [state.status, prayerRefreshKey, fastingRefreshKey]);
+
+  if (state.status === "error") return <AccountLoadError />;
 
   if (state.status !== "ready") {
     return null;

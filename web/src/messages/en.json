@@ -8,6 +8,7 @@
     "loading": "Loading...",
     "male": "Male",
     "female": "Female",
+    "retry": "Try again",
     "errorGeneric": "Something went wrong. Please try again."
   },
   "nav": {

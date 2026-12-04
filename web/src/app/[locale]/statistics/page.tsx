@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
+import { AccountLoadError } from "@/components/account-load-error";
 import { AppNav } from "@/components/app-nav";
 import { ProgressBarRow } from "@/components/progress-bar-row";
 import { ProgressRing } from "@/components/progress-ring";
@@ -26,6 +27,8 @@ export default function StatisticsPage() {
       fetchFastingStatus().then(setFasting);
     }
   }, [state.status]);
+
+  if (state.status === "error") return <AccountLoadError />;
 
   if (state.status !== "authenticated") {
     return null;

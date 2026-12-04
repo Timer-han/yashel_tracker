@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
+import { AccountLoadError } from "@/components/account-load-error";
 import { AppNav } from "@/components/app-nav";
 import { Card } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
@@ -33,6 +34,8 @@ export default function ModeratorPage() {
       ignore = true;
     };
   }, [authorized]);
+
+  if (state.status === "error") return <AccountLoadError />;
 
   if (state.status !== "authenticated") {
     return null;

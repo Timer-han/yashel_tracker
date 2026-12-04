@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 
+import { AccountLoadError } from "@/components/account-load-error";
 import { AppNav } from "@/components/app-nav";
 import { FastingCalculator } from "@/components/fasting-calculator";
 import { FastingTrackingWidget } from "@/components/fasting-tracking-widget";
@@ -12,6 +13,8 @@ export default function FastingPage() {
   const t = useTranslations("fasting");
   const state = useCurrentUser();
   const [refreshKey, setRefreshKey] = useState(0);
+
+  if (state.status === "error") return <AccountLoadError />;
 
   if (state.status !== "authenticated") {
     return null;
