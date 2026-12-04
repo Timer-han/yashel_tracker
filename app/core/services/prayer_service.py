@@ -1,4 +1,4 @@
-from typing import List, Dict, Optional
+from typing import List, Dict
 from ..database.repositories.prayer_repository import PrayerRepository
 from ..database.repositories.prayer_history_repository import PrayerHistoryRepository
 from ..database.repositories.user_repository import UserRepository
@@ -19,9 +19,6 @@ class PrayerService:
         user = await self.user_repo.get_user_by_telegram_id(telegram_id)
         if not user:
             return False
-        
-        # Получаем ID пользователя из базы
-        user_data = await self.user_repo.get_user_by_telegram_id(telegram_id)
         
         for prayer_type, count in prayers_data.items():
             if prayer_type in config.PRAYER_TYPES:
@@ -45,50 +42,9 @@ class PrayerService:
         
         return True
     
-    async def update_prayer_count(self, telegram_id: int, prayer_type: str, 
-                                  change: int) -> bool:
-        """Изменение количества намазов"""
-        prayer = await self.prayer_repo.get_prayer(telegram_id, prayer_type)
-        if not prayer:
-            # Создаем новый намаз если не существует
-            await self.prayer_repo.create_or_update_prayer(
-                telegram_id, prayer_type, max(0, change), 0
-            )
-            
-            await self.history_repo.add_history_record(
-                PrayerHistory(
-                    user_id=telegram_id,
-                    prayer_type=prayer_type,
-                    action='add' if change > 0 else 'remove',
-                    amount=abs(change),
-                    previous_value=0,
-                    new_value=max(0, change)
-                )
-            )
-            return True
-        
-        # Обновляем существующий
-        old_value = prayer.completed
-        new_value = max(0, old_value + change)
-        
-        await self.prayer_repo.update_completed_prayers(
-            telegram_id, prayer_type, change
-        )
-        
-        # Добавляем в историю
-        await self.history_repo.add_history_record(
-            PrayerHistory(
-                user_id=telegram_id,
-                prayer_type=prayer_type,
-                action='add' if change > 0 else 'remove',
-                amount=abs(change),
-                previous_value=old_value,
-                new_value=new_value
-            )
-        )
-        
-        return True
-    
+    async def update_prayer_count(self, telegram_id: int, prayer_type: str, change: int) -> bool:
+        return await self.prayer_repo.change_prayer_count(telegram_id, prayer_type, change)
+
     async def get_user_prayers(self, telegram_id: int) -> List[Prayer]:
         """Получение намазов пользователя"""
         return await self.prayer_repo.get_user_prayers(telegram_id)
@@ -136,38 +92,9 @@ class PrayerService:
             'prayers': prayer_details
         }
     
-    async def increase_missed_prayers(self, telegram_id: int, prayer_type: str, 
-                                      amount: int = 1) -> bool:
-        """Увеличение количества пропущенных намазов"""
-        prayer = await self.prayer_repo.get_prayer(telegram_id, prayer_type)
-        
-        if not prayer:
-            # Создаем новый намаз
-            await self.prayer_repo.create_or_update_prayer(
-                telegram_id, prayer_type, amount, 0
-            )
-        else:
-            # Обновляем существующий
-            await self.prayer_repo.create_or_update_prayer(
-                telegram_id, prayer_type, 
-                prayer.total_missed + amount, prayer.completed
-            )
-        
-        # Добавляем в историю
-        await self.history_repo.add_history_record(
-            PrayerHistory(
-                user_id=telegram_id,
-                prayer_type=prayer_type,
-                action='add_missed',
-                amount=amount,
-                previous_value=prayer.total_missed if prayer else 0,
-                new_value=(prayer.total_missed if prayer else 0) + amount,
-                comment='Увеличение пропущенных намазов'
-            )
-        )
-        
-        return True
-    
+    async def increase_missed_prayers(self, telegram_id: int, prayer_type: str, amount: int = 1) -> bool:
+        return await self.prayer_repo.change_prayer_count(telegram_id, prayer_type, amount, missed=True)
+
     async def update_specific_prayers(self, telegram_id: int, prayers_data: Dict[str, int]) -> bool:
         """Обновление только указанных типов намазов"""
         user = await self.user_repo.get_user_by_telegram_id(telegram_id)

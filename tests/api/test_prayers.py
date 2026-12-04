@@ -1,3 +1,8 @@
+import asyncio
+
+from app.core.services.prayer_service import PrayerService
+
+
 async def test_calculate_male_simple_is_public_and_pure(temp_db, monkeypatch):
     from .conftest import make_client
     client = make_client(monkeypatch)
@@ -67,6 +72,24 @@ async def test_patch_unknown_prayer_type_returns_400(authed_client):
     response = client.patch("/api/prayers/not_a_real_prayer", json={"change": 1})
 
     assert response.status_code == 400
+
+
+async def test_prayer_deltas_and_history_stay_consistent_under_concurrent_updates(authed_client):
+    client, telegram_id = authed_client
+    client.post("/api/prayers/set", json={"prayers": {"fajr": 10}})
+    service = PrayerService()
+    await asyncio.gather(
+        service.update_prayer_count(telegram_id, "fajr", 1),
+        service.update_prayer_count(telegram_id, "fajr", 1),
+        service.increase_missed_prayers(telegram_id, "fajr", 3),
+    )
+    prayer = client.get("/api/prayers").json()[0]
+    assert (prayer["completed"], prayer["total_missed"]) == (2, 13)
+    history = client.get("/api/prayers/history").json()
+    assert {(row["previous_value"], row["new_value"]) for row in history if row["action"] == "add"} == {(0, 1), (1, 2)}
+
+    assert client.patch("/api/prayers/fajr", json={"change": -5}).status_code == 200
+    assert client.get("/api/prayers").json()[0]["completed"] == 0
 
 
 async def test_increase_missed_prayers(authed_client):
