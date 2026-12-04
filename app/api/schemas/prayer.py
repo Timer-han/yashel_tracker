@@ -1,7 +1,9 @@
 from datetime import date
-from typing import Dict, List, Optional
+from typing import Annotated, Dict, List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+NonNegativeInt = Annotated[int, Field(ge=0)]
 
 
 class MaleSimpleCalcRequest(BaseModel):
@@ -12,13 +14,19 @@ class MaleSimpleCalcRequest(BaseModel):
 class MaleWithBreaksCalcRequest(BaseModel):
     maturity_date: date
     prayer_start_date: date
-    break_days: int = 0
+    break_days: NonNegativeInt = 0
 
 
 class HaydData(BaseModel):
     use_total: bool = False
-    average_hayd: Optional[float] = None
-    total_hayd_days: Optional[int] = None
+    average_hayd: Optional[Annotated[float, Field(ge=0, allow_inf_nan=False)]] = None
+    total_hayd_days: Optional[NonNegativeInt] = None
+
+
+class PregnancyEvent(BaseModel):
+    date: date
+    conception_date: date
+    nifas_days: NonNegativeInt
 
 
 class FemaleComplexCalcRequest(BaseModel):
@@ -26,8 +34,8 @@ class FemaleComplexCalcRequest(BaseModel):
     prayer_start_date: date
     regular_cycle: bool = True
     hayd_data: HaydData
-    births_data: Optional[List[Dict]] = None
-    miscarriages_data: Optional[List[Dict]] = None
+    births_data: Optional[List[PregnancyEvent]] = None
+    miscarriages_data: Optional[List[PregnancyEvent]] = None
     menopause_date: Optional[date] = None
 
 
@@ -43,7 +51,7 @@ class PrayerItem(BaseModel):
 
 
 class PrayerSetRequest(BaseModel):
-    prayers: Dict[str, int]
+    prayers: Dict[str, NonNegativeInt]
 
 
 class PrayerUpdateRequest(BaseModel):
@@ -51,7 +59,7 @@ class PrayerUpdateRequest(BaseModel):
 
 
 class MissedIncreaseRequest(BaseModel):
-    amount: int = 1
+    amount: Annotated[int, Field(gt=0)] = 1
 
 
 class PrayerHistoryItem(BaseModel):

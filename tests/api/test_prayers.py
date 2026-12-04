@@ -33,6 +33,30 @@ async def test_calculate_female_complex_excludes_hayd_days(temp_db, monkeypatch)
     assert response.json()["counts"]["fajr"] == 309
 
 
+async def test_female_calculator_validates_pregnancy_events(temp_db, monkeypatch):
+    from .conftest import make_client
+    client = make_client(monkeypatch)
+    payload = {
+        "maturity_date": "2020-01-01", "prayer_start_date": "2021-01-01",
+        "hayd_data": {"average_hayd": 5},
+        "births_data": [{"date": "2020-06-01", "conception_date": "2019-09-05"}],
+    }
+
+    assert client.post("/api/prayers/calculate/female-complex", json=payload).status_code == 422
+    payload["births_data"][0]["nifas_days"] = 40
+    response = client.post("/api/prayers/calculate/female-complex", json=payload)
+    assert response.status_code == 200
+    assert response.json()["counts"]["fajr"] == 147
+
+
+async def test_negative_prayer_debts_are_rejected(authed_client):
+    client, _ = authed_client
+
+    assert client.post("/api/prayers/set", json={"prayers": {"fajr": -1}}).status_code == 422
+    assert client.post("/api/prayers/fajr/missed", json={"amount": -1}).status_code == 422
+    assert client.get("/api/prayers").json() == []
+
+
 async def test_set_then_get_prayers_round_trips(authed_client):
     client, _ = authed_client
 

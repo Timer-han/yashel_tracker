@@ -53,8 +53,8 @@ async def calculate_female_complex(payload: FemaleComplexCalcRequest):
         prayer_start_date=payload.prayer_start_date,
         regular_cycle=payload.regular_cycle,
         hayd_data=payload.hayd_data.model_dump(exclude_none=True),
-        births_data=payload.births_data,
-        miscarriages_data=payload.miscarriages_data,
+        births_data=[event.model_dump() for event in payload.births_data or []],
+        miscarriages_data=[event.model_dump() for event in payload.miscarriages_data or []],
         menopause_date=payload.menopause_date,
     )
     return PrayerCountsResponse(counts=counts)

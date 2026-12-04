@@ -1,9 +1,6 @@
 from datetime import date, timedelta
 from typing import Dict, List, Optional, Tuple
 from ..config import config
-import logging
-
-logger = logging.getLogger(__name__)
 
 class CalculationService:
     """Улучшенный сервис для расчета намазов с детальной логикой для женщин"""
@@ -30,7 +27,7 @@ class CalculationService:
     def calculate_male_prayers_with_breaks(self, maturity_date: date, prayer_start_date: date, break_days: int) -> Dict[str, int]:
         """Расчет намазов для мужчин с учетом перерывов"""
         base_days = (prayer_start_date - maturity_date).days
-        total_missed_days = base_days + break_days
+        total_missed_days = max(0, base_days + break_days)
         
         return {
             'fajr': total_missed_days,
@@ -68,14 +65,12 @@ class CalculationService:
         
         # Общее количество дней в периоде
         total_period_days = (calculation_end_date - maturity_date).days
-        logger.error(f"total_period_days = {total_period_days}")
         
         # Вычисляем исключенные дни
         excluded_days = self._calculate_excluded_days_detailed(
             maturity_date, calculation_end_date, regular_cycle, hayd_data, 
             births_data or [], miscarriages_data or []
         )
-        logger.error(f"excluded_days = {excluded_days}")
         
         # Количество дней для намазов
         prayer_days = max(0, total_period_days - excluded_days) + post_menopause_days
@@ -117,17 +112,10 @@ class CalculationService:
             # Рассчитываем хайд как долю от оставшихся дней
             average_hayd = hayd_data.get('average_hayd', 5)
             cycles_per_year = 12
-            total_hayd_days = min(
-                int((remaining_days_for_hayd / 365) * cycles_per_year * average_hayd),
-                remaining_days_for_hayd
-            )
+            estimated_hayd_days = (remaining_days_for_hayd / 365) * cycles_per_year * average_hayd
+            total_hayd_days = int(min(estimated_hayd_days, remaining_days_for_hayd))
         
         total_excluded = total_nifas_days + total_pregnancy_days + total_hayd_days
-        
-        logger.error(f"total_nifas_days = {total_nifas_days}")
-        logger.error(f"total_pregnancy_days = {total_pregnancy_days}")
-        logger.error(f"total_hayd_days = {total_hayd_days}")
-        logger.error(f"total_excluded = {total_excluded}")
         
         return min(total_excluded, total_period_days)
     
@@ -135,7 +123,6 @@ class CalculationService:
                                    births_data: List[Dict], miscarriages_data: List[Dict]) -> int:
         """Расчет общего количества дней беременности в периоде"""
         total_pregnancy = 0
-        logger.error(f"births_data = {births_data}")
         
         # Дни беременности от родов (280 дней = ~40 недель)
         for birth in births_data:
@@ -175,22 +162,14 @@ class CalculationService:
             birth_date = birth['date'] if isinstance(birth['date'], date) else date.fromisoformat(birth['date'])
             if start_date <= birth_date <= end_date:
                 # Рассчитываем сколько дней нифаса попадает в наш период
-                nifas_end = birth_date + timedelta(days=birth['nifas_days'])
-                nifas_in_period = min(
-                    birth['nifas_days'],
-                    (min(nifas_end, end_date) - max(birth_date, start_date)).days
-                )
+                nifas_in_period = min(birth['nifas_days'], (end_date - birth_date).days)
                 total_nifas += max(0, nifas_in_period)
         
         # Нифас от выкидышей
         for miscarriage in miscarriages_data:
             miscarriage_date = miscarriage['date'] if isinstance(miscarriage['date'], date) else date.fromisoformat(miscarriage['date'])
             if start_date <= miscarriage_date <= end_date:
-                nifas_end = miscarriage_date + timedelta(days=miscarriage['nifas_days'])
-                nifas_in_period = min(
-                    miscarriage['nifas_days'],
-                    (min(nifas_end, end_date) - max(miscarriage_date, start_date)).days
-                )
+                nifas_in_period = min(miscarriage['nifas_days'], (end_date - miscarriage_date).days)
                 total_nifas += max(0, nifas_in_period)
         
         return total_nifas
