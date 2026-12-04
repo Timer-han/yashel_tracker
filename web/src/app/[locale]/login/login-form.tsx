@@ -20,6 +20,7 @@ export function LoginForm() {
 
   async function handleCodeSubmit(event: FormEvent) {
     event.preventDefault();
+    if (submitting || !/^\d{6}$/.test(code)) return;
     setSubmitting(true);
     setErrorKey(null);
 
@@ -27,9 +28,13 @@ export function LoginForm() {
       const user = await loginWithCode(code);
       router.push(user.is_registered ? "/dashboard" : "/onboarding");
     } catch (error) {
-      setErrorKey(error instanceof ApiRequestError && error.status === 429
-        ? "too_many_weblogin_attempts"
-        : "invalid_or_expired_code");
+      if (error instanceof ApiRequestError && error.status === 429) {
+        setErrorKey("too_many_weblogin_attempts");
+      } else if (error instanceof ApiRequestError && error.detail === "invalid_or_expired_code") {
+        setErrorKey("invalid_or_expired_code");
+      } else {
+        setErrorKey("generic");
+      }
     } finally {
       setSubmitting(false);
     }
@@ -59,10 +64,11 @@ export function LoginForm() {
             <p className="text-xs text-muted">{t("codeHint")}</p>
             <input
               value={code}
-              onChange={(event) => setCode(event.target.value.trim())}
+              onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
               placeholder={t("codePlaceholder")}
               inputMode="numeric"
-              maxLength={6}
+              autoComplete="one-time-code"
+              aria-label={t("codePlaceholder")}
               className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-foreground outline-none focus:border-primary-500"
             />
             <Button
@@ -75,7 +81,7 @@ export function LoginForm() {
             </Button>
           </form>
 
-          {errorKey && <p className="mt-4 text-sm text-red-400">{t(`errors.${errorKey}`)}</p>}
+          {errorKey && <p role="alert" className="mt-4 text-sm text-red-400">{t(`errors.${errorKey}`)}</p>}
         </Card>
       </main>
     </>
