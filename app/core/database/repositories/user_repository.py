@@ -1,5 +1,6 @@
 from typing import Optional, List
 import datetime
+from ...date_utils import calculate_age
 from ..connection import db_manager
 from ..models.user import User
 import logging
@@ -166,9 +167,7 @@ class UserRepository:
                     
                     # Фильтрация по возрасту на уровне Python
                     if (min_age is not None or max_age is not None) and user.birth_date:
-                        from ...services.calculation_service import CalculationService
-                        calc_service = CalculationService()
-                        age = calc_service.calculate_age(user.birth_date)
+                        age = calculate_age(user.birth_date)
                         
                         logger.debug(f"Пользователь {user.telegram_id}: возраст {age}")
                         
@@ -183,7 +182,7 @@ class UserRepository:
                     logger.debug(f"Добавлен пользователь {user.telegram_id}: {user.gender}, {user.city}")
                     
                 except Exception as e:
-                    logger.error(f"Ошибка обработки пользователя {row.get('telegram_id', 'unknown')}: {e}")
+                    logger.error(f"Ошибка обработки пользователя {row['telegram_id']}: {e}")
                     continue
                 
             logger.info(f"Итого пользователей после всех фильтров: {len(users)}")

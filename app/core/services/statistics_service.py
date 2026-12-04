@@ -1,8 +1,8 @@
-from typing import Dict, List
-from datetime import date, timedelta
+from typing import Dict
+
 from ..database.repositories.prayer_repository import PrayerRepository
 from ..database.repositories.user_repository import UserRepository
-from .calculation_service import CalculationService
+from ..date_utils import calculate_age
 
 class StatisticsService:
     """Сервис для работы со статистикой"""
@@ -10,7 +10,6 @@ class StatisticsService:
     def __init__(self):
         self.prayer_repo = PrayerRepository()
         self.user_repo = UserRepository()
-        self.calc_service = CalculationService()
     
     async def get_global_statistics(self) -> Dict:
         """Получение глобальной статистики"""
@@ -37,7 +36,7 @@ class StatisticsService:
             
             # Статистика по возрастным группам
             if user.birth_date:
-                age = self.calc_service.calculate_age(user.birth_date)
+                age = calculate_age(user.birth_date)
                 age_group = self._get_age_group(age)
                 user_stats['by_age_group'][age_group] = user_stats['by_age_group'].get(age_group, 0) + 1
         
