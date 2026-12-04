@@ -1,4 +1,5 @@
 from typing import List, Optional
+from ...config import config
 from ..connection import db_manager
 from ..models.admin import Admin
 
@@ -9,14 +10,22 @@ class AdminRepository:
         """Добавление администратора"""
         connection = await db_manager.get_connection()
         try:
-            await connection.execute("""
+            cursor = await connection.execute("""
                 INSERT INTO admins (telegram_id, role, added_by, is_active)
                 VALUES (?, ?, ?, ?)
+                ON CONFLICT(telegram_id) DO UPDATE SET
+                    role = excluded.role, added_by = excluded.added_by,
+                    is_active = excluded.is_active, updated_at = CURRENT_TIMESTAMP
+                WHERE admins.is_active = FALSE
             """, (admin.telegram_id, admin.role, admin.added_by, admin.is_active))
+            if cursor.rowcount == 0:
+                return False
+            if admin.is_active:
+                await connection.execute("""
+                    UPDATE users SET role = ?, updated_at = CURRENT_TIMESTAMP WHERE telegram_id = ?
+                """, (admin.role, admin.telegram_id))
             await connection.commit()
             return True
-        except Exception:
-            return False
         finally:
             await connection.close()
     
@@ -44,10 +53,15 @@ class AdminRepository:
         """Удаление администратора"""
         connection = await db_manager.get_connection()
         try:
-            await connection.execute("""
+            cursor = await connection.execute("""
                 UPDATE admins SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP
-                WHERE telegram_id = ?
+                WHERE telegram_id = ? AND is_active = TRUE
             """, (telegram_id,))
+            if cursor.rowcount == 0:
+                return False
+            await connection.execute("""
+                UPDATE users SET role = ?, updated_at = CURRENT_TIMESTAMP WHERE telegram_id = ?
+            """, (config.Roles.USER, telegram_id))
             await connection.commit()
             return True
         finally:

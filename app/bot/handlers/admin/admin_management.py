@@ -8,7 +8,6 @@ from ...keyboards.admin.admin_menu import (
     get_admin_confirmation_keyboard
 )
 from ....core.database.repositories.admin_repository import AdminRepository
-from ....core.database.repositories.user_repository import UserRepository
 from ....core.database.models.admin import Admin
 from ....core.config import config
 from ....core.i18n import menu_variants
@@ -20,7 +19,6 @@ router.message.filter(admin_filter)
 router.callback_query.filter(admin_filter)
 
 admin_repo = AdminRepository()
-user_repo = UserRepository()
 
 @router.message(F.text.in_(menu_variants("menu.admin_management")))
 async def show_admin_management(message: Message, state: FSMContext):
@@ -82,7 +80,7 @@ async def process_admin_id(message: Message, state: FSMContext):
             f"Пользователь ID: `{user_id}`\n"
             f"Роль: *{role_text.capitalize()}*\n\n"
             f"❓ Назначить этого пользователя {role_text}?",
-            reply_markup=get_admin_confirmation_keyboard(),
+            reply_markup=get_admin_confirmation_keyboard("confirm_add_admin"),
             parse_mode="MarkdownV2"
         )
         await state.set_state(AdminStates.confirmation)
@@ -90,7 +88,7 @@ async def process_admin_id(message: Message, state: FSMContext):
     except ValueError:
         await message.answer("❌ Неверный формат. Введите числовой Telegram ID.")
 
-@router.callback_query(AdminStates.confirmation, F.data == "confirm_admin_action")
+@router.callback_query(AdminStates.confirmation, F.data == "confirm_add_admin")
 async def confirm_add_admin(callback: CallbackQuery, state: FSMContext):
     """Подтверждение добавления админа"""
     data = await state.get_data()
@@ -107,9 +105,6 @@ async def confirm_add_admin(callback: CallbackQuery, state: FSMContext):
     success = await admin_repo.add_admin(new_admin)
     
     if success:
-        # Обновляем роль в таблице пользователей
-        await user_repo.update_user(user_id, role=role)
-        
         role_text = "модератором" if role == "moderator" else "администратором"
         await callback.message.edit_text(
             f"✅ Пользователь {user_id} успешно назначен {role_text}!"
@@ -183,7 +178,7 @@ async def process_remove_admin_id(message: Message, state: FSMContext):
             f"Пользователь ID: `{user_id}`\n"
             f"Текущая роль: *{role_text.capitalize()}*\n\n"
             f"❓ Лишить этого пользователя прав {role_text}?",
-            reply_markup=get_admin_confirmation_keyboard(),
+            reply_markup=get_admin_confirmation_keyboard("confirm_remove_admin"),
             parse_mode="MarkdownV2"
         )
         await state.set_state(AdminStates.confirmation)
@@ -191,7 +186,7 @@ async def process_remove_admin_id(message: Message, state: FSMContext):
     except ValueError:  
         await message.answer("❌ Неверный формат. Введите числовой Telegram ID.")
 
-@router.callback_query(AdminStates.confirmation, F.data == "confirm_admin_action")
+@router.callback_query(AdminStates.confirmation, F.data == "confirm_remove_admin")
 async def confirm_remove_admin(callback: CallbackQuery, state: FSMContext):
     """Подтверждение удаления админа"""
     data = await state.get_data()
@@ -202,9 +197,6 @@ async def confirm_remove_admin(callback: CallbackQuery, state: FSMContext):
         success = await admin_repo.remove_admin(user_id)
         
         if success:
-            # Возвращаем обычную роль пользователя
-            await user_repo.update_user(user_id, role="user")
-            
             role_text = "администратора" if data['current_role'] == "admin" else "модератора"
             await callback.message.edit_text(
                 f"✅ Пользователь {user_id} лишен прав {role_text}."

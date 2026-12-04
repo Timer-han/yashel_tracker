@@ -20,11 +20,13 @@ class UserRepository:
                     fasting_missed_days, fasting_completed_days,
                     hayd_average_days, childbirth_count, childbirth_data,
                     daily_notifications_enabled, language_code
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, COALESCE(
+                    (SELECT role FROM admins WHERE telegram_id = ? AND is_active = TRUE), ?
+                ), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 user.telegram_id, user.username, user.gender,
                 user.birth_date.isoformat() if user.birth_date else None,
-                user.city, user.role, user.is_registered,
+                user.city, user.telegram_id, user.role, user.is_registered,
                 user.prayer_start_date.isoformat() if user.prayer_start_date else None,
                 user.adult_date.isoformat() if user.adult_date else None,
                 user.last_activity,

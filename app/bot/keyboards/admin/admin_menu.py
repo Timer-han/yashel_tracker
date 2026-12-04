@@ -32,12 +32,12 @@ def get_role_selection_keyboard() -> InlineKeyboardMarkup:
     
     return builder.as_markup()
 
-def get_admin_confirmation_keyboard() -> InlineKeyboardMarkup:
+def get_admin_confirmation_keyboard(confirm_callback: str) -> InlineKeyboardMarkup:
     """Клавиатура подтверждения действий админа"""
     builder = InlineKeyboardBuilder()
     
     builder.add(
-        InlineKeyboardButton(text="✅ Подтвердить", callback_data="confirm_admin_action"),
+        InlineKeyboardButton(text="✅ Подтвердить", callback_data=confirm_callback),
         InlineKeyboardButton(text="❌ Отмена", callback_data="cancel_admin_action")
     )
     

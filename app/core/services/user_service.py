@@ -57,6 +57,7 @@ class UserService:
                 language_code=normalize_language(telegram_language_code)
             )
             await self.user_repo.create_user(user)
+            return await self.user_repo.get_user_by_telegram_id(telegram_id)
 
         return user
     
