@@ -152,6 +152,21 @@
     "savedMessage": "Changes saved."
   },
   "moderator": {
+    "allTime": "All time",
+    "period": {
+      "title": "Statistics by period",
+      "select": "Period",
+      "days": "Last {days} days",
+      "custom": "Custom dates",
+      "start": "From",
+      "end": "To",
+      "apply": "Show",
+      "range": "{start} – {end}, Moscow time",
+      "new_accounts": "New accounts",
+      "prayer_users": "Users with prayer activity",
+      "prayer_events": "Prayer history entries",
+      "completion_events": "Prayer completion entries"
+    },
     "title": "Platform statistics",
     "totalRegistered": "Total registered",
     "byGender": "By gender",

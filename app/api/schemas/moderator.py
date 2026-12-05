@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel
@@ -24,6 +25,15 @@ class GlobalStatisticsResponse(BaseModel):
     total_users: int
     prayer_statistics: List[Dict[str, Any]]
     user_statistics: Dict[str, Any]
+
+
+class PeriodStatisticsResponse(BaseModel):
+    start_date: date
+    end_date: date
+    new_accounts: int
+    prayer_users: int
+    prayer_events: int
+    completion_events: int
 
 
 class UserListItem(BaseModel):

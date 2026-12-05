@@ -152,6 +152,21 @@
     "savedMessage": "Изменения сохранены."
   },
   "moderator": {
+    "allTime": "За всё время",
+    "period": {
+      "title": "Статистика за период",
+      "select": "Период",
+      "days": "Последние {days} дней",
+      "custom": "Свои даты",
+      "start": "С",
+      "end": "По",
+      "apply": "Показать",
+      "range": "{start} — {end}, по Москве",
+      "new_accounts": "Новые аккаунты",
+      "prayer_users": "Пользователи с записями о намазах",
+      "prayer_events": "Записи о намазах",
+      "completion_events": "Отметки восполнения намаза"
+    },
     "title": "Статистика платформы",
     "totalRegistered": "Всего зарегистрировано",
     "byGender": "По полу",

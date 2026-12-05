@@ -1,4 +1,6 @@
 {
+  "statistics.period_days": "{days} days",
+  "statistics.period_summary": "{start} – {end}, Moscow time\nNew accounts: {new_accounts}\nUsers with prayer activity: {prayer_users}\nPrayer history entries: {prayer_events}\nPrayer completion entries: {completion_events}",
   "start.welcome_new": "Peace be upon you! Welcome to Yashel Tracker!\n\nI'm your assistant for calculating and making up missed prayers and fasts according to the Hanafi school 👋\n\nWhat I can do:\n• Calculate the number of missed prayers and fasts\n• Help you track your progress making them up\n• Analyze your progress\n• Send you inspiring reminders\n\nEach of us must make up missed prayers and fasts during our lifetime — otherwise it will be recorded as a sin.\n\nReady to move toward Allah's pleasure?\n\nLet's complete your registration. Please select your gender ⤵️",
   "start.welcome_back": "🕌 Peace be upon you, {display_name}!\n\n{menu_title}",
   "start.menu_title.admin": "👑 Administrator panel",

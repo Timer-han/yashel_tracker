@@ -20,6 +20,22 @@ export function fetchGlobalStatistics() {
   return apiFetch<GlobalStatistics>("/moderator/statistics");
 }
 
+export type PeriodStatistics = {
+  start_date: string;
+  end_date: string;
+  new_accounts: number;
+  prayer_users: number;
+  prayer_events: number;
+  completion_events: number;
+};
+
+export type StatisticsPeriod = { days: "7" | "30" | "90" } | { start_date: string; end_date: string };
+
+export function fetchPeriodStatistics(period: StatisticsPeriod, signal: AbortSignal) {
+  const query = new URLSearchParams(period);
+  return apiFetch<PeriodStatistics>(`/moderator/statistics/period?${query}`, { signal });
+}
+
 export function sendBroadcast(payload: {
   message_text: string;
   gender?: string;

@@ -1,13 +1,16 @@
-from typing import List, Optional
+from datetime import date
+from typing import List, Literal, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from ...core.config import config
 from ...core.database.repositories.user_repository import UserRepository
 from ...core.services.broadcast_service import BroadcastService
 from ...core.services.statistics_service import StatisticsService
 from ..deps import require_role
-from ..schemas.moderator import BroadcastRequest, BroadcastResult, GlobalStatisticsResponse, UserListItem
+from ..schemas.moderator import (
+    BroadcastRequest, BroadcastResult, GlobalStatisticsResponse, PeriodStatisticsResponse, UserListItem,
+)
 
 router = APIRouter(
     prefix="/moderator",
@@ -24,6 +27,23 @@ _user_repo = UserRepository()
 async def global_statistics():
     stats = await _stats_service.get_global_statistics()
     return GlobalStatisticsResponse(**stats)
+
+
+@router.get("/statistics/period", response_model=PeriodStatisticsResponse)
+async def period_statistics(
+    days: Literal["7", "30", "90"] | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
+):
+    if start_date is None and end_date is None:
+        start_date, end_date = _stats_service.recent_dates(int(days or "30"))
+    elif days is not None or start_date is None or end_date is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="invalid_statistics_period")
+
+    try:
+        return await _stats_service.get_period_statistics(start_date, end_date)
+    except ValueError as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="invalid_statistics_period") from error
 
 
 @router.get("/users", response_model=List[UserListItem])

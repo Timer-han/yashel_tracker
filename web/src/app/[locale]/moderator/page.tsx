@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 
 import { AccountLoadError } from "@/components/account-load-error";
 import { AppNav } from "@/components/app-nav";
+import { ModeratorPeriodStatistics } from "@/components/moderator-period-statistics";
 import { Card } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
 import { fetchGlobalStatistics, type GlobalStatistics } from "@/lib/moderator";
@@ -66,8 +67,11 @@ export default function ModeratorPage() {
           </Link>
         </div>
 
+        <ModeratorPeriodStatistics />
+
         {stats && (
           <>
+            <h2 className="text-lg font-medium text-foreground">{t("allTime")}</h2>
             <Card>
               <p className="text-2xl font-semibold text-foreground">
                 {stats.user_statistics.total_registered}

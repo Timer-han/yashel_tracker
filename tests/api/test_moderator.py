@@ -1,5 +1,8 @@
 from datetime import date
 
+import pytest
+
+from app.core.database.connection import db_manager
 from app.core.database.models.user import User
 from app.core.database.repositories.user_repository import UserRepository
 
@@ -12,6 +15,7 @@ async def test_moderator_routes_reject_plain_user(authed_client):
     response = client.get("/api/moderator/statistics")
 
     assert response.status_code == 403
+    assert client.get("/api/moderator/statistics/period").status_code == 403
 
 
 async def test_moderator_routes_require_authentication(temp_db, monkeypatch):
@@ -21,6 +25,7 @@ async def test_moderator_routes_require_authentication(temp_db, monkeypatch):
     response = client.get("/api/moderator/statistics")
 
     assert response.status_code == 401
+    assert client.get("/api/moderator/statistics/period").status_code == 401
 
 
 async def test_moderator_can_view_global_statistics(temp_db, monkeypatch):
@@ -44,6 +49,62 @@ async def test_admin_also_passes_moderator_gate(temp_db, monkeypatch):
     response = client.get("/api/moderator/statistics")
 
     assert response.status_code == 200
+
+
+async def test_custom_period_includes_moscow_midnight_and_counts_unique_users(temp_db, monkeypatch):
+    client = await make_client_with_role(monkeypatch, 800020, "moderator")
+    connection = await db_manager.get_connection()
+    try:
+        await connection.executemany("INSERT INTO users (telegram_id, created_at) VALUES (?, ?)", [
+            (800021, "2026-03-10 20:59:59"),
+            (800022, "2026-03-10 21:00:00"),
+            (800023, "2026-03-11 21:00:00"),
+        ])
+        await connection.executemany("""
+            INSERT INTO prayer_history (user_id, prayer_type, action, amount, previous_value, new_value, created_at)
+            VALUES (?, 'fajr', ?, 1, 0, 1, ?)
+        """, [
+            (800021, 'add', "2026-03-10 20:59:59"),
+            (800021, 'add', "2026-03-10 21:00:00"),
+            (800021, 'remove', "2026-03-11 09:00:00"),
+            (800022, 'set', "2026-03-11 20:59:59"),
+            (800023, 'add', "2026-03-11 21:00:00"),
+        ])
+        await connection.commit()
+    finally:
+        await connection.close()
+
+    response = client.get("/api/moderator/statistics/period", params={
+        "start_date": "2026-03-11", "end_date": "2026-03-11",
+    })
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "start_date": "2026-03-11", "end_date": "2026-03-11",
+        "new_accounts": 1, "prayer_users": 2, "prayer_events": 3, "completion_events": 1,
+    }
+
+
+async def test_recent_period_includes_seven_calendar_dates(temp_db, monkeypatch):
+    client = await make_client_with_role(monkeypatch, 800030, "moderator")
+
+    response = client.get("/api/moderator/statistics/period", params={"days": "7"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (date.fromisoformat(body["end_date"]) - date.fromisoformat(body["start_date"])).days == 6
+    assert body["prayer_users"] == 0
+
+
+@pytest.mark.parametrize("params", [
+    {"start_date": "2026-03-11"},
+    {"start_date": "2026-03-12", "end_date": "2026-03-11"},
+    {"days": "7", "start_date": "2026-03-11", "end_date": "2026-03-11"},
+])
+async def test_invalid_period_is_rejected(temp_db, monkeypatch, params):
+    client = await make_client_with_role(monkeypatch, 800040, "moderator")
+
+    assert client.get("/api/moderator/statistics/period", params=params).status_code == 422
 
 
 async def test_moderator_can_list_users_with_filters(temp_db, monkeypatch):

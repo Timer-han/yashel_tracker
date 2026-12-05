@@ -1,13 +1,14 @@
 from aiogram import Router, F
-from aiogram.types import Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
-from ....core.services.statistics_service import StatisticsService
+from ....core.services.statistics_service import STATISTICS_PRESETS, StatisticsService
 from ...filters.role_filter import moderator_filter
 from ....core.config import escape_markdown
-from ....core.i18n import menu_variants
+from ....core.i18n import menu_variants, normalize_language, t
 
 router = Router()
 router.message.filter(moderator_filter)
+router.callback_query.filter(moderator_filter)
 
 statistics_service = StatisticsService()
 
@@ -71,4 +72,26 @@ async def show_global_statistics(message: Message):
                 stats_text += f"• {prayer_name}: {prayer_stat['total_remaining']:,} осталось\n"
     
     stats_text = escape_markdown(stats_text, "-.!?[]()")
-    await message.answer(stats_text, parse_mode="MarkdownV2")
+    lang = normalize_language(message.from_user.language_code)
+    periods = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text=t("statistics.period_days", lang, days=days), callback_data=f"stats_period:{days}")
+        for days in STATISTICS_PRESETS
+    ]])
+    await message.answer(stats_text, parse_mode="MarkdownV2", reply_markup=periods)
+
+
+@router.callback_query(F.data.in_({f"stats_period:{days}" for days in STATISTICS_PRESETS}))
+async def show_period_statistics(callback: CallbackQuery):
+    await callback.answer()
+    if not isinstance(callback.message, Message):
+        return
+
+    days = int(callback.data.split(":")[1])
+    start, end = statistics_service.recent_dates(days)
+    stats = await statistics_service.get_period_statistics(start, end)
+    await callback.message.answer(t(
+        "statistics.period_summary", normalize_language(callback.from_user.language_code),
+        start=start.strftime("%d.%m.%Y"), end=end.strftime("%d.%m.%Y"),
+        new_accounts=stats["new_accounts"], prayer_users=stats["prayer_users"],
+        prayer_events=stats["prayer_events"], completion_events=stats["completion_events"],
+    ))
