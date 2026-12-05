@@ -4,6 +4,8 @@
   "start.menu_title.admin": "👑 Administrator panel",
   "start.menu_title.moderator": "👮 Moderator panel",
   "start.menu_title.user": "🏠 Main menu",
+  "start.website_hint": "Yashel Tracker is also available in your browser.",
+  "start.open_website": "Open website",
 
   "common.brother": "brother",
   "common.sister": "sister",

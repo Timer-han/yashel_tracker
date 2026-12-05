@@ -1,6 +1,9 @@
 from unittest.mock import AsyncMock, MagicMock
 
+from aiogram.enums import ChatType
+
 from app.bot.handlers.common.start import cmd_start
+from app.core.config import config
 from app.core.database.connection import db_manager
 from app.core.services.user_service import UserService
 
@@ -58,3 +61,17 @@ async def test_registered_user_with_username_is_greeted_by_username(temp_db):
 
     sent_text = message.answer.call_args.args[0]
     assert "aysha" in sent_text
+
+
+async def test_start_links_to_the_website_in_a_private_chat(temp_db, monkeypatch):
+    await db_manager.initialize_database()
+    monkeypatch.setattr(config, "WEB_APP_URL", "https://yashel-tracker.ru")
+    message = make_message(503)
+    message.chat.type = ChatType.PRIVATE
+
+    await cmd_start(message, make_state())
+
+    assert message.answer.await_count == 2
+    button = message.answer.call_args.kwargs["reply_markup"].inline_keyboard[0][0]
+    assert button.text == "Открыть сайт"
+    assert button.url == "https://yashel-tracker.ru"

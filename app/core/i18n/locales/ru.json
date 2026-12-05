@@ -4,6 +4,8 @@
   "start.menu_title.admin": "👑 Панель администратора",
   "start.menu_title.moderator": "👮 Панель модератора",
   "start.menu_title.user": "🏠 Главное меню",
+  "start.website_hint": "Яшел Трекер также доступен в браузере.",
+  "start.open_website": "Открыть сайт",
 
   "common.brother": "брат",
   "common.sister": "сестра",

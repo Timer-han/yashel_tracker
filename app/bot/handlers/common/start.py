@@ -1,10 +1,11 @@
-from aiogram import Router, F
-from aiogram.types import Message
+from aiogram import Router
+from aiogram.enums import ChatType
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 
 from ...keyboards.user.main_menu import get_main_menu_keyboard, get_moderator_menu_keyboard, get_admin_menu_keyboard
-from ...keyboards.user.registration import get_gender_keyboard, get_gender_selection_keyboard
+from ...keyboards.user.registration import get_gender_selection_keyboard
 from ....core.services.user_service import UserService
 from ....core.database.models.user import User
 from ....core.config import config
@@ -59,4 +60,13 @@ async def cmd_start(message: Message, state: FSMContext):
             t("start.welcome_back", user.language_code,
               display_name=_localized_display_name(user), menu_title=menu_title),
             reply_markup=keyboard
+        )
+
+    if message.chat.type == ChatType.PRIVATE and config.WEB_APP_URL.startswith("https://"):
+        website_button = InlineKeyboardButton(
+            text=t("start.open_website", user.language_code), url=config.WEB_APP_URL,
+        )
+        await message.answer(
+            t("start.website_hint", user.language_code),
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[website_button]]),
         )
