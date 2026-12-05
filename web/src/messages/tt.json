@@ -35,6 +35,8 @@
     }
   },
   "login": {
+    "miniAppSigningIn": "Telegram аша керәбез…",
+    "miniAppLoginFailed": "Автоматик кереп булмады. Сайтны боттан яңадан ачыгыз яки кулдан керегез.",
     "title": "Керү",
     "subtitle": "Telegram-боттагы кебек үк хисап язмасы белән керегез",
     "widgetHint": "Telegram аша керү өчен төймәгә басыгыз",

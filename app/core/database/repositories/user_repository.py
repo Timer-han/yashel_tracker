@@ -36,6 +36,7 @@ class UserRepository:
                 ) VALUES (?, ?, ?, ?, ?, COALESCE(
                     (SELECT role FROM admins WHERE telegram_id = ? AND is_active = TRUE), ?
                 ), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(telegram_id) DO NOTHING
             """, (
                 user.telegram_id, user.username, user.gender,
                 user.birth_date.isoformat() if user.birth_date else None,
@@ -48,7 +49,7 @@ class UserRepository:
                 user.daily_notifications_enabled, user.language_code
             ))
             await connection.commit()
-            return cursor.lastrowid
+            return cursor.lastrowid if cursor.rowcount == 1 else None
         finally:
             await connection.close()
     

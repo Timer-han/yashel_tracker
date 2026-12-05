@@ -8,10 +8,11 @@ from ..auth import (
     SESSION_COOKIE_NAME,
     SESSION_MAX_AGE_SECONDS,
     create_session_token,
+    verify_telegram_mini_app_data,
     verify_telegram_widget_payload,
 )
 from ..deps import get_current_user
-from ..schemas.auth import AuthUserResponse, TelegramWidgetAuth, WebLoginCodeVerify
+from ..schemas.auth import AuthUserResponse, TelegramMiniAppAuth, TelegramWidgetAuth, WebLoginCodeVerify
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -47,6 +48,19 @@ async def telegram_widget_login(payload: TelegramWidgetAuth, response: Response)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="invalid_telegram_signature")
 
     user = await _user_service.get_or_create_user(telegram_id=payload.id, username=payload.username)
+    _set_session_cookie(response, user.telegram_id)
+    return _user_to_response(user)
+
+
+@router.post("/telegram-mini-app", response_model=AuthUserResponse)
+async def telegram_mini_app_login(payload: TelegramMiniAppAuth, response: Response):
+    identity = verify_telegram_mini_app_data(payload.init_data)
+    if identity is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="invalid_telegram_mini_app_data")
+
+    user = await _user_service.get_or_create_user(
+        telegram_id=identity.id, username=identity.username, telegram_language_code=identity.language_code,
+    )
     _set_session_cookie(response, user.telegram_id)
     return _user_to_response(user)
 

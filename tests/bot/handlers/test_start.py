@@ -74,4 +74,4 @@ async def test_start_links_to_the_website_in_a_private_chat(temp_db, monkeypatch
     assert message.answer.await_count == 2
     button = message.answer.call_args.kwargs["reply_markup"].inline_keyboard[0][0]
     assert button.text == "Открыть сайт"
-    assert button.url == "https://yashel-tracker.ru"
+    assert button.web_app.url == "https://yashel-tracker.ru"

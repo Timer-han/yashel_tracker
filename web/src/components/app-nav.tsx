@@ -58,7 +58,7 @@ export function AppNav() {
           <button
             onClick={async () => {
               await logout();
-              router.push("/login");
+              router.replace({ pathname: "/login", query: { manual: "1" } });
             }}
             className="rounded-md px-3 py-1.5 text-sm text-muted transition-colors hover:text-foreground cursor-pointer"
           >

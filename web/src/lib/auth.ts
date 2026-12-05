@@ -28,6 +28,14 @@ export function loginWithTelegramWidget(payload: TelegramWidgetPayload) {
   });
 }
 
+export function loginWithTelegramMiniApp(initData: string, signal: AbortSignal) {
+  return apiFetch<AuthUser>("/auth/telegram-mini-app", {
+    method: "POST",
+    body: JSON.stringify({ init_data: initData }),
+    signal,
+  });
+}
+
 export function loginWithCode(code: string) {
   return apiFetch<AuthUser>("/auth/weblogin/verify", {
     method: "POST",

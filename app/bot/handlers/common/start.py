@@ -1,6 +1,6 @@
 from aiogram import Router
 from aiogram.enums import ChatType
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message, WebAppInfo
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 
@@ -64,7 +64,7 @@ async def cmd_start(message: Message, state: FSMContext):
 
     if message.chat.type == ChatType.PRIVATE and config.WEB_APP_URL.startswith("https://"):
         website_button = InlineKeyboardButton(
-            text=t("start.open_website", user.language_code), url=config.WEB_APP_URL,
+            text=t("start.open_website", user.language_code), web_app=WebAppInfo(url=config.WEB_APP_URL),
         )
         await message.answer(
             t("start.website_hint", user.language_code),

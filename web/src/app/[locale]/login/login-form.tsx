@@ -7,11 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PublicHeader } from "@/components/public-header";
 import { TelegramLoginWidget } from "@/components/telegram-login-widget";
+import { TelegramMiniAppLogin } from "@/components/telegram-mini-app-login";
 import { useRouter } from "@/i18n/navigation";
 import { ApiRequestError } from "@/lib/api-client";
 import { loginWithCode } from "@/lib/auth";
 
-export function LoginForm() {
+export function LoginForm({ autoLogin }: { autoLogin: boolean }) {
   const t = useTranslations("login");
   const router = useRouter();
   const [code, setCode] = useState("");
@@ -47,6 +48,7 @@ export function LoginForm() {
         <Card className="animate-fade-up w-full max-w-md">
           <h1 className="text-2xl font-semibold text-foreground">{t("title")}</h1>
           <p className="mt-1 text-sm text-muted">{t("subtitle")}</p>
+          {autoLogin && <TelegramMiniAppLogin />}
 
           <div className="mt-6 flex flex-col items-center gap-3">
             <p className="text-sm text-muted">{t("widgetHint")}</p>

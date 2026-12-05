@@ -35,6 +35,8 @@
     }
   },
   "login": {
+    "miniAppSigningIn": "Signing in with Telegram…",
+    "miniAppLoginFailed": "Automatic sign-in failed. Reopen the site from the bot or sign in manually.",
     "title": "Log in",
     "subtitle": "Log in with the same account as your Telegram bot",
     "widgetHint": "Click the button to log in with Telegram",

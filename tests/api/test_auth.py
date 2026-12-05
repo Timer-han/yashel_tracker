@@ -1,4 +1,9 @@
+import hmac
+import json
 import time
+from urllib.parse import urlencode
+
+import pytest
 
 from app.api import weblogin_limits
 from app.core.config import config
@@ -7,6 +12,68 @@ from app.core.services.user_service import UserService
 from app.core.services.weblogin_service import WebLoginService
 
 from .conftest import TEST_BOT_TOKEN, make_client, sign_widget_payload
+
+
+def signed_mini_app_data(auth_date: int, **user) -> str:
+    fields = {
+        "auth_date": str(auth_date),
+        "query_id": "mini-app-launch",
+        "signature": "telegram-ed25519-signature-field",
+        "user": json.dumps(user, ensure_ascii=False, separators=(",", ":")),
+    }
+    canonical = "\n".join(f"{name}={fields[name]}" for name in sorted(fields))
+    secret = hmac.new(b"WebAppData", TEST_BOT_TOKEN.encode(), "sha256").digest()
+    fields["hash"] = hmac.new(secret, canonical.encode(), "sha256").hexdigest()
+    return urlencode(fields)
+
+
+async def test_mini_app_login_creates_session_for_existing_profile(temp_db, monkeypatch):
+    await db_manager.initialize_database()
+    service = UserService()
+    await service.get_or_create_user(telegram_id=3200000001, telegram_language_code="tt")
+    await service.complete_registration(telegram_id=3200000001, gender="male")
+    client = make_client(monkeypatch)
+    data = signed_mini_app_data(int(time.time()), id=3200000001, first_name="Ильяс", language_code="ru")
+
+    response = client.post("/api/auth/telegram-mini-app", json={"init_data": data})
+
+    assert response.status_code == 200
+    assert response.json()["is_registered"] is True
+    assert response.json()["language_code"] == "tt"
+    assert "HttpOnly" in response.headers["Set-Cookie"]
+    assert client.get("/api/auth/me").json()["telegram_id"] == 3200000001
+
+
+async def test_mini_app_login_creates_new_profile_with_telegram_language(temp_db, monkeypatch):
+    await db_manager.initialize_database()
+    client = make_client(monkeypatch)
+    data = signed_mini_app_data(int(time.time()), id=333, username="mini_app_user", language_code="en-US")
+
+    response = client.post("/api/auth/telegram-mini-app", json={"init_data": data})
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "telegram_id": 333, "username": "mini_app_user", "is_registered": False,
+        "role": "user", "language_code": "en",
+    }
+
+
+@pytest.mark.parametrize("failure", ["tampered", "duplicate", "stale", "future", "invalid_user"])
+async def test_mini_app_login_rejects_invalid_data(temp_db, monkeypatch, failure):
+    await db_manager.initialize_database()
+    client = make_client(monkeypatch)
+    now = int(time.time())
+    date = now + {"stale": -301, "future": 60}.get(failure, 0)
+    data = signed_mini_app_data(date, id="333" if failure == "invalid_user" else 333)
+    if failure == "tampered":
+        data = data.replace("333", "999", 1)
+    if failure == "duplicate":
+        data += "&user=other"
+
+    response = client.post("/api/auth/telegram-mini-app", json={"init_data": data})
+
+    assert response.status_code == 401
+    assert "yashel_session" not in response.cookies
 
 
 async def test_telegram_widget_login_with_valid_signature_sets_cookie_and_creates_user(temp_db, monkeypatch):

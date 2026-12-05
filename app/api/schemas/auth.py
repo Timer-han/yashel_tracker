@@ -18,6 +18,16 @@ class WebLoginCodeVerify(BaseModel):
     code: str = Field(pattern=r"^[0-9]{6}$")
 
 
+class TelegramMiniAppAuth(BaseModel):
+    init_data: str = Field(min_length=1, max_length=8192)
+
+
+class TelegramMiniAppUser(BaseModel):
+    id: int = Field(strict=True, gt=0, lt=2**52)
+    username: Optional[str] = None
+    language_code: Optional[str] = None
+
+
 class AuthUserResponse(BaseModel):
     telegram_id: int
     username: Optional[str] = None

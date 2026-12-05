@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PublicHeader } from "@/components/public-header";
+import { TelegramMiniAppLogin } from "@/components/telegram-mini-app-login";
 import { Link, redirect } from "@/i18n/navigation";
 import { SESSION_COOKIE_NAME } from "@/lib/auth";
 
@@ -36,6 +37,7 @@ export default async function HomePage({
       <PublicHeader />
       <main className="flex min-h-screen flex-col items-center justify-center gap-10 px-6 py-16">
         <div className="animate-fade-up max-w-xl text-center">
+          <TelegramMiniAppLogin />
           <h1 className="text-gradient-brand text-4xl font-bold sm:text-5xl">
             {t("heroTitle")}
           </h1>
