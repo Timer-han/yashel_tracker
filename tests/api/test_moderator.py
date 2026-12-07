@@ -1,10 +1,12 @@
 from datetime import date
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
 from app.core.database.connection import db_manager
 from app.core.database.models.user import User
 from app.core.database.repositories.user_repository import UserRepository
+from app.core.services import broadcast_service
 
 from .conftest import make_client_with_role
 
@@ -141,3 +143,30 @@ async def test_moderator_can_send_broadcast(temp_db, monkeypatch):
     assert response.status_code == 200
     body = response.json()
     assert body == {"sent": 0, "errors": 0, "total_users": 0}
+
+
+@pytest.mark.parametrize(("exclude_disabled", "expected_recipients"), [
+    (False, {800014, 800015}),
+    (True, {800015}),
+])
+async def test_manual_broadcast_respects_optional_reminders_filter(
+    temp_db, monkeypatch, exclude_disabled, expected_recipients,
+):
+    client = await make_client_with_role(monkeypatch, 800004, "moderator")
+    bot = Mock(send_message=AsyncMock(), session=Mock(close=AsyncMock()))
+    monkeypatch.setattr(broadcast_service, "Bot", Mock(return_value=bot))
+    await UserRepository().create_user(User(
+        telegram_id=800014, is_registered=True, daily_notifications_enabled=0,
+    ))
+    await UserRepository().create_user(User(telegram_id=800015, is_registered=True))
+
+    response = client.post("/api/moderator/broadcast", json={
+        "message_text": "Salam!",
+        "exclude_disabled_notifications": exclude_disabled,
+    })
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "sent": len(expected_recipients), "errors": 0, "total_users": len(expected_recipients),
+    }
+    assert {call.kwargs["chat_id"] for call in bot.send_message.await_args_list} == expected_recipients

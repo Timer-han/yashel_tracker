@@ -20,7 +20,7 @@ export default function BroadcastPage() {
   const [city, setCity] = useState("");
   const [minAge, setMinAge] = useState("");
   const [maxAge, setMaxAge] = useState("");
-  const [excludeDisabled, setExcludeDisabled] = useState(true);
+  const [excludeDisabled, setExcludeDisabled] = useState(false);
   const [result, setResult] = useState<{ sent: number; errors: number; total_users: number } | null>(null);
   const [sending, setSending] = useState(false);
 

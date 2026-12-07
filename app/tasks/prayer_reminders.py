@@ -15,7 +15,7 @@ async def send_evening_reminders():
     prayer_service = PrayerService()
     
     try:
-        users = await user_repo.get_all_registered_users()
+        users = await user_repo.get_users_with_notifications_enabled()
         
         reminder_messages = text_message.reminder_messages
         
