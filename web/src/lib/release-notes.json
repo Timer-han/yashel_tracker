@@ -1,5 +1,17 @@
 [
   {
+    "commit": "0b7977ad0fe564ff1c8f96668c2ca8964e42f69e",
+    "date": "2026-12-14",
+    "ru": "Пересчёт намазов сохраняет отметки о восполнении.",
+    "en": "Recalculating missed prayers preserves completed prayer records.",
+    "tt": "Намазларны яңадан исәпләгәндә үтәлгән каза намазлары турында язмалар саклана.",
+    "details": {
+      "ru": "Перед сохранением бот и сайт показывают, как изменится долг по каждому типу намаза. Пересчёт обычных намазов сохраняет учёт сафар-намазов.",
+      "en": "Before saving, the bot and website show how the missed count will change for each prayer type. Recalculating regular prayers preserves travel-prayer records.",
+      "tt": "Саклар алдыннан бот һәм сайт һәр намаз төре буенча бурычның ничек үзгәрәчәген күрсәтә. Гадәти намазларны яңадан исәпләгәндә сәфәр намазлары исәбе саклана."
+    }
+  },
+  {
     "commit": "1eab54ce6c9e0b3a87b3e858d28468a1218a4847",
     "date": "2026-12-14",
     "ru": "На сайте появилась история изменений.",
