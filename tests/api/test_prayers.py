@@ -1,5 +1,9 @@
 import asyncio
+from sqlite3 import OperationalError
 
+import pytest
+
+from app.core.database.repositories.prayer_history_repository import PrayerHistoryRepository
 from app.core.services.prayer_service import PrayerService
 
 
@@ -55,6 +59,85 @@ async def test_negative_prayer_debts_are_rejected(authed_client):
     assert client.post("/api/prayers/set", json={"prayers": {"fajr": -1}}).status_code == 422
     assert client.post("/api/prayers/fajr/missed", json={"amount": -1}).status_code == 422
     assert client.get("/api/prayers").json() == []
+
+
+@pytest.mark.parametrize(("calculator", "options"), [
+    ("male-simple", {}),
+    ("male-with-breaks", {"break_days": 20}),
+    ("female-complex", {"hayd_data": {"average_hayd": 5}}),
+])
+async def test_calculator_rejects_reverse_dates(calculator, options, temp_db, monkeypatch):
+    from .conftest import make_client
+    client = make_client(monkeypatch)
+
+    response = client.post(f"/api/prayers/calculate/{calculator}", json={
+        "maturity_date": "2020-01-11", "prayer_start_date": "2020-01-01", **options,
+    })
+
+    assert response.status_code == 422
+
+
+async def test_legacy_calculator_save_preserves_completed_and_safar(authed_client):
+    client, _ = authed_client
+    assert client.post("/api/prayers/set", json={"prayers": {"fajr": 10, "zuhr_safar": 7}}).status_code == 200
+    assert client.patch("/api/prayers/fajr", json={"change": 3}).status_code == 200
+    assert client.patch("/api/prayers/zuhr_safar", json={"change": 2}).status_code == 200
+    counts = client.post("/api/prayers/calculate/male-simple", json={
+        "maturity_date": "2020-01-01", "prayer_start_date": "2020-01-21",
+    }).json()["counts"]
+
+    assert client.post("/api/prayers/set", json={"prayers": counts}).status_code == 200
+    by_type = {p["prayer_type"]: p for p in client.get("/api/prayers").json()}
+    assert (by_type["fajr"]["total_missed"], by_type["fajr"]["completed"], by_type["fajr"]["remaining"]) == (20, 3, 17)
+    assert (by_type["zuhr_safar"]["total_missed"], by_type["zuhr_safar"]["completed"]) == (7, 2)
+    assert "asr_safar" not in by_type
+    assert any(
+        row["prayer_type"] == "fajr" and row["previous_value"] == 10 and row["new_value"] == 20
+        for row in client.get("/api/prayers/history").json()
+    )
+
+    assert client.put("/api/prayers", json={"prayers": {"zuhr_safar": 0}}).status_code == 200
+    safar = next(p for p in client.get("/api/prayers").json() if p["prayer_type"] == "zuhr_safar")
+    assert (safar["total_missed"], safar["completed"], safar["remaining"]) == (0, 2, 0)
+
+
+async def test_recalculation_detects_a_stale_preview_but_keeps_concurrent_completion(authed_client):
+    client, telegram_id = authed_client
+    client.post("/api/prayers/set", json={"prayers": {"fajr": 10}})
+    client.post("/api/prayers/fajr/missed", json={"amount": 1})
+    response = client.post("/api/prayers/set", json={"prayers": {"fajr": 20}, "expected_totals": {"fajr": 10}})
+
+    assert response.status_code == 409
+    assert client.get("/api/prayers").json()[0]["total_missed"] == 11
+
+    service = PrayerService()
+    await asyncio.gather(
+        service.set_user_prayers(telegram_id, {"fajr": 20}, expected_totals={"fajr": 11}),
+        service.update_prayer_count(telegram_id, "fajr", 1),
+    )
+    prayer = client.get("/api/prayers").json()[0]
+    assert (prayer["total_missed"], prayer["completed"], prayer["remaining"]) == (20, 1, 19)
+
+
+async def test_recalculation_rolls_back_totals_and_history_together(authed_client, monkeypatch):
+    client, telegram_id = authed_client
+    client.post("/api/prayers/set", json={"prayers": {"fajr": 10, "zuhr": 9}})
+    old_prayers = client.get("/api/prayers").json()
+    old_history = client.get("/api/prayers/history").json()
+    insert_history_record = PrayerHistoryRepository.insert_history_record
+
+    async def fail_on_second_record(connection, record):
+        if record.prayer_type == "zuhr":
+            raise OperationalError("simulated history write error")
+        await insert_history_record(connection, record)
+
+    monkeypatch.setattr(PrayerHistoryRepository, "insert_history_record", staticmethod(fail_on_second_record))
+
+    with pytest.raises(OperationalError, match="simulated history write error"):
+        await PrayerService().set_user_prayers(telegram_id, {"fajr": 20, "zuhr": 15})
+
+    assert client.get("/api/prayers").json() == old_prayers
+    assert client.get("/api/prayers/history").json() == old_history
 
 
 async def test_set_then_get_prayers_round_trips(authed_client):

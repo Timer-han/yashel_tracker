@@ -1,19 +1,27 @@
 from datetime import date
 from typing import Annotated, Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 NonNegativeInt = Annotated[int, Field(ge=0)]
 
 
-class MaleSimpleCalcRequest(BaseModel):
+class PrayerCalcPeriod(BaseModel):
     maturity_date: date
     prayer_start_date: date
 
+    @model_validator(mode="after")
+    def validate_date_order(self):
+        if self.prayer_start_date < self.maturity_date:
+            raise ValueError("prayer_start_date must be on or after maturity_date")
+        return self
 
-class MaleWithBreaksCalcRequest(BaseModel):
-    maturity_date: date
-    prayer_start_date: date
+
+class MaleSimpleCalcRequest(PrayerCalcPeriod):
+    pass
+
+
+class MaleWithBreaksCalcRequest(PrayerCalcPeriod):
     break_days: NonNegativeInt = 0
 
 
@@ -29,9 +37,7 @@ class PregnancyEvent(BaseModel):
     nifas_days: NonNegativeInt
 
 
-class FemaleComplexCalcRequest(BaseModel):
-    maturity_date: date
-    prayer_start_date: date
+class FemaleComplexCalcRequest(PrayerCalcPeriod):
     regular_cycle: bool = True
     hayd_data: HaydData
     births_data: Optional[List[PregnancyEvent]] = None
@@ -52,6 +58,13 @@ class PrayerItem(BaseModel):
 
 class PrayerSetRequest(BaseModel):
     prayers: Dict[str, NonNegativeInt]
+    expected_totals: Optional[Dict[str, NonNegativeInt]] = None
+
+    @model_validator(mode="after")
+    def validate_expected_types(self):
+        if self.expected_totals is not None and self.expected_totals.keys() != self.prayers.keys():
+            raise ValueError("expected_totals must match the provided prayer types")
+        return self
 
 
 class PrayerUpdateRequest(BaseModel):

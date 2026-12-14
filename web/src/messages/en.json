@@ -93,6 +93,8 @@
     "totalMissed": "Missed",
     "completed": "Completed",
     "remaining": "Remaining",
+    "remainingAfterSave": "Remaining after saving",
+    "safarUnchanged": "Travel prayer records will stay as they are.",
     "addOne": "+1",
     "removeOne": "-1",
     "resetButton": "Reset everything",
@@ -110,7 +112,10 @@
       "isha_safar": "Isha (travel)"
     },
     "errors": {
-      "generic": "Could not run the calculation. Check the dates and try again."
+      "generic": "Could not run the calculation. Check the dates and try again.",
+      "save": "Could not save the calculation. Try again.",
+      "dateOrder": "The date you started praying must be on or after the date you reached maturity.",
+      "totalsChanged": "The missed counts have changed. Review the updated calculation."
     }
   },
   "fasting": {

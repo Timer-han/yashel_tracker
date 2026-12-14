@@ -2,7 +2,7 @@ import asyncio
 import logging
 import uvicorn
 from aiogram import Bot, Dispatcher
-from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.fsm.storage.memory import MemoryStorage, SimpleEventIsolation
 
 from app.core.config import config
 from app.core.database.connection import db_manager
@@ -33,7 +33,7 @@ async def main():
     # Создание бота и диспетчера
     bot = Bot(token=config.BOT_TOKEN)
     storage = MemoryStorage()
-    dp = Dispatcher(storage=storage)
+    dp = Dispatcher(storage=storage, events_isolation=SimpleEventIsolation())
     
     # Регистрация обработчиков
     register_all_handlers(dp)

@@ -148,12 +148,12 @@ def get_nifas_duration_keyboard() -> InlineKeyboardMarkup:
     builder.adjust(3, 3, 1)
     return builder.as_markup()
 
-def get_calculation_confirmation_keyboard() -> InlineKeyboardMarkup:
+def get_calculation_confirmation_keyboard(draft_id: str) -> InlineKeyboardMarkup:
     """Клавиатура подтверждения расчетов"""
     builder = InlineKeyboardBuilder()
     
-    builder.add(InlineKeyboardButton(text="✅ Все верно", callback_data="confirm_calculation"))
-    builder.add(InlineKeyboardButton(text="🔄 Пересчитать", callback_data="recalculate"))
+    builder.add(InlineKeyboardButton(text="✅ Сохранить расчёт", callback_data=f"prayer_calc_save:{draft_id}"))
+    builder.add(InlineKeyboardButton(text="❌ Отмена", callback_data=f"prayer_calc_cancel:{draft_id}"))
     
     builder.adjust(2)
     return builder.as_markup()

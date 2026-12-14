@@ -49,10 +49,10 @@ export function calculateFemaleComplex(payload: {
   });
 }
 
-export function setPrayers(prayers: Record<string, number>) {
+export function setPrayers(prayers: Record<string, number>, expectedTotals: Record<string, number>) {
   return apiFetch<{ ok: boolean }>("/prayers/set", {
     method: "POST",
-    body: JSON.stringify({ prayers }),
+    body: JSON.stringify({ prayers, expected_totals: expectedTotals }),
   });
 }
 

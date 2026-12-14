@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from ...core.config import config
 from ...core.database.models.user import User
 from ...core.database.repositories.prayer_history_repository import PrayerHistoryRepository
+from ...core.database.repositories.prayer_repository import PrayerTotalsChanged
 from ...core.services.calculation_service import CalculationService
 from ...core.services.prayer_service import PrayerService
 from ..deps import get_current_user
@@ -65,7 +66,12 @@ async def set_prayers(payload: PrayerSetRequest, user: User = Depends(get_curren
     for prayer_type in payload.prayers:
         _require_known_prayer_type(prayer_type)
 
-    await _prayer_service.set_user_prayers(user.telegram_id, payload.prayers)
+    try:
+        await _prayer_service.set_user_prayers(
+            user.telegram_id, payload.prayers, expected_totals=payload.expected_totals,
+        )
+    except PrayerTotalsChanged as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="prayer_totals_changed") from error
     return {"ok": True}
 
 
@@ -88,7 +94,12 @@ async def update_specific_prayers(payload: PrayerSetRequest, user: User = Depend
     for prayer_type in payload.prayers:
         _require_known_prayer_type(prayer_type)
 
-    await _prayer_service.update_specific_prayers(user.telegram_id, payload.prayers)
+    try:
+        await _prayer_service.update_specific_prayers(
+            user.telegram_id, payload.prayers, expected_totals=payload.expected_totals,
+        )
+    except PrayerTotalsChanged as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="prayer_totals_changed") from error
     return {"ok": True}
 
 

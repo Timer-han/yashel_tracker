@@ -215,7 +215,7 @@ async def show_stats_from_tracking(callback: CallbackQuery):
         f"⏳ Осталось: *{stats['total_remaining']}*\n\n"
     )
     
-    if stats['total_completed'] > 0:
+    if stats['total_completed'] > 0 and stats['total_missed'] > 0:
         progress = (stats['total_completed'] / stats['total_missed']) * 100
         stats_text += escape_markdown(f"📈 Прогресс: {progress:.1f}%")
     

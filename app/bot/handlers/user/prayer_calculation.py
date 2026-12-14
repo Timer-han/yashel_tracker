@@ -1,9 +1,11 @@
 from aiogram import Router, F
-from aiogram.types import Message, CallbackQuery
+from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup
 from aiogram.fsm.context import FSMContext
 from aiogram.filters import Command
 from datetime import date, datetime
 import logging
+from secrets import token_hex
+from sqlite3 import Error as SQLiteError
 
 from ...keyboards.user.main_menu import get_main_menu_keyboard
 from ...keyboards.user.prayer_calc import (
@@ -17,6 +19,7 @@ from ...keyboards.user.prayer_calc import (
     get_calculation_confirmation_keyboard,
     get_individual_prayer_input_keyboard
 )
+from ....core.database.repositories.prayer_repository import PrayerTotalsChanged
 from ....core.services.calculation_service import CalculationService
 from ....core.services.prayer_service import PrayerService
 from ....core.services.user_service import UserService
@@ -30,6 +33,94 @@ router = Router()
 calculation_service = CalculationService()
 prayer_service = PrayerService()
 user_service = UserService()
+
+async def prepare_calculation_preview(
+    telegram_id: int,
+    state: FSMContext,
+    totals: dict[str, int],
+    heading: str,
+    *,
+    individual: bool = False,
+    changed: bool = False,
+) -> tuple[str, InlineKeyboardMarkup]:
+    current = {p.prayer_type: p for p in await prayer_service.get_user_prayers(telegram_id)}
+    previous = {}
+    lines = []
+    for prayer_type, new_total in totals.items():
+        prayer = current.get(prayer_type)
+        old_total = prayer.total_missed if prayer else 0
+        completed = prayer.completed if prayer else 0
+        previous[prayer_type] = old_total
+        lines.append(
+            f"{config.PRAYER_TYPES[prayer_type]}: пропущено {old_total} → {new_total}, "
+            f"восполнено {completed}, останется {max(0, new_total - completed)}"
+        )
+
+    draft_id = token_hex(8)
+    await state.set_data({
+        "draft_id": draft_id,
+        "totals": totals,
+        "expected_totals": previous,
+        "heading": heading,
+        "individual": individual,
+    })
+    await state.set_state(PrayerCalculationStates.calculation_confirmation)
+    intro = "Количество пропущенных изменилось. Проверь обновлённый расчёт.\n\n" if changed else ""
+    text = f"{intro}{heading}\n\n" + "\n".join(lines)
+    if not individual:
+        text += "\n\nСафар-намазы сохранятся как есть."
+    return text, get_calculation_confirmation_keyboard(draft_id)
+
+
+async def show_regular_calculation(
+    message: Message, state: FSMContext, prayers: dict[str, int], heading: str,
+) -> None:
+    totals = {key: count for key, count in prayers.items() if not key.endswith("_safar")}
+    summary = f"{heading}\nВсего пропущено по расчёту: {sum(totals.values())}"
+    text, keyboard = await prepare_calculation_preview(message.from_user.id, state, totals, summary)
+    await message.answer(text, reply_markup=keyboard)
+
+
+@router.callback_query(F.data.startswith(("prayer_calc_save:", "prayer_calc_cancel:")))
+async def confirm_calculation(callback: CallbackQuery, state: FSMContext):
+    action, draft_id = callback.data.split(":", 1)
+    draft = await state.get_data()
+    if (
+        await state.get_state() != PrayerCalculationStates.calculation_confirmation.state
+        or draft.get("draft_id") != draft_id
+    ):
+        await callback.answer("Этот расчёт больше не активен.", show_alert=True)
+        return
+
+    if action == "prayer_calc_cancel":
+        await state.clear()
+        await callback.answer()
+        await callback.message.edit_text("Расчёт отменён.")
+        return
+
+    save = prayer_service.update_specific_prayers if draft["individual"] else prayer_service.set_user_prayers
+    try:
+        saved = await save(callback.from_user.id, draft["totals"], expected_totals=draft["expected_totals"])
+    except PrayerTotalsChanged:
+        text, keyboard = await prepare_calculation_preview(
+            callback.from_user.id, state, draft["totals"], draft["heading"],
+            individual=draft["individual"], changed=True,
+        )
+        await callback.answer()
+        await callback.message.edit_text(text, reply_markup=keyboard)
+        return
+    except SQLiteError:
+        logger.exception("Не удалось сохранить расчёт намазов")
+        await callback.answer("Расчёт не сохранён. Попробуй ещё раз.", show_alert=True)
+        return
+
+    if not saved:
+        await callback.answer("Не удалось найти профиль для сохранения.", show_alert=True)
+        return
+    await state.clear()
+    await callback.answer()
+    await callback.message.edit_text("✅ Расчёт сохранён. Текущий остаток можно посмотреть в учёте намазов.")
+
 
 # ======================================
 # НАЧАЛЬНЫЙ ОБРАБОТЧИК
@@ -120,20 +211,10 @@ async def process_male_prayer_start_date(message: Message, state: FSMContext):
     # Рассчитываем намазы
     prayers_data = calculation_service.calculate_male_prayers_simple(maturity_date, prayer_start_date)
     
-    # Сохраняем результат
-    await prayer_service.set_user_prayers(message.from_user.id, prayers_data)
-    
-    # Показываем результат
-    result_text = calculation_service.format_calculation_summary(
-        prayers_data,
-        {
-            'start_date': format_date(maturity_date),
-            'end_date': format_date(prayer_start_date)
-        }
+    await show_regular_calculation(
+        message, state, prayers_data,
+        f"Расчёт намазов с {format_date(maturity_date)} по {format_date(prayer_start_date)}",
     )
-    
-    await message.answer(escape_markdown(result_text, "()-?.!_="), reply_markup=get_main_menu_keyboard(), parse_mode="MarkdownV2")
-    await state.clear()
 
 @router.callback_query(PrayerCalculationStates.choosing_method, F.data == "male_manual")
 async def male_manual_input(callback: CallbackQuery, state: FSMContext):
@@ -231,45 +312,8 @@ async def process_male_total_days(message: Message, state: FSMContext):
         await message.answer(error, parse_mode="MarkdownV2")
         return
     
-    # Рассчитываем намазы из дней (6 намазов в день)
-    total_prayers = int(total_days * 6)
-    per_prayer = total_prayers // 6
-    
-    prayers_data = {
-        'fajr': per_prayer,
-        'zuhr': per_prayer,
-        'asr': per_prayer,
-        'maghrib': per_prayer,
-        'isha': per_prayer,
-        'witr': per_prayer,
-        'zuhr_safar': 0,
-        'asr_safar': 0,
-        'isha_safar': 0
-    }
-    
-    # Сохраняем результат
-    await prayer_service.set_user_prayers(message.from_user.id, prayers_data)
-    
-    result_text = (
-        f"✅ *Обучающий расчет завершен\\!*\n\n"
-        f"📊 Пропущено дней: {int(total_days)}\n"
-        f"🕌 Это составляет: {total_prayers} намазов\n\n"
-        f"📝 *Распределение по намазам:*\n"
-        f"• Фаджр: {per_prayer}\n"
-        f"• Зухр: {per_prayer}\n"
-        f"• Аср: {per_prayer}\n"
-        f"• Магриб: {per_prayer}\n"
-        f"• Иша: {per_prayer}\n"
-        f"• Витр: {per_prayer}\n\n"
-        f"🤲 Пусть Аллах облегчит тебе восполнение\\!"
-    )
-    
-    await message.answer(
-        result_text, 
-        reply_markup=get_main_menu_keyboard(), 
-        parse_mode="MarkdownV2"
-    )
-    await state.clear()
+    prayers_data = {key: int(total_days) for key in config.PRAYER_TYPES if not key.endswith("_safar")}
+    await show_regular_calculation(message, state, prayers_data, f"Дней в расчёте: {int(total_days)}")
 
 @router.message(PrayerCalculationStates.manual_input_count)
 async def process_manual_count_input(message: Message, state: FSMContext):
@@ -279,28 +323,8 @@ async def process_manual_count_input(message: Message, state: FSMContext):
         await message.answer(error, parse_mode="MarkdownV2")
         return
     
-    # Распределяем поровну между всеми намазами
-    per_prayer = int(total_count)
-    
-    prayers_data = {
-        'fajr': per_prayer,
-        'zuhr': per_prayer,
-        'asr': per_prayer,
-        'maghrib': per_prayer,
-        'isha': per_prayer,
-        'witr': per_prayer,
-        'zuhr_safar': 0,
-        'asr_safar': 0,
-        'isha_safar': 0
-    }
-    
-    # Сохраняем результат
-    await prayer_service.set_user_prayers(message.from_user.id, prayers_data)
-    
-    result_text = calculation_service.format_calculation_summary(prayers_data)
-    
-    await message.answer(escape_markdown(result_text, "()-?.!_="), reply_markup=get_main_menu_keyboard(), parse_mode="MarkdownV2")
-    await state.clear()
+    prayers_data = {key: int(total_count) for key in config.PRAYER_TYPES if not key.endswith("_safar")}
+    await show_regular_calculation(message, state, prayers_data, "Расчёт по введённому числу дней")
 
 # ======================================
 # ОБРАБОТЧИКИ ДЛЯ ЖЕНЩИН
@@ -1168,30 +1192,11 @@ async def perform_female_calculation(message: Message, state: FSMContext, prayer
             menopause_date=menopause_date
         )
         
-        # Сохраняем результат
-        await prayer_service.set_user_prayers(message.from_user.id, prayers_data)
-        
-        # Подготавливаем детали расчета
-        calculation_details = {
-            'start_date': format_date(maturity_date),
-            'end_date': format_date(prayer_start_date),
-            'menopause_date': format_date(menopause_date) if menopause_date else None,
-            'births_count': len(births_data),
-            'miscarriages_count': len(miscarriages_data),
-            'regular_cycle': regular_cycle
-        }
-        
-        # Показываем результат
-        result_text = calculation_service.format_calculation_summary_female(prayers_data, calculation_details)
-        
-        await message.answer(
-            escape_markdown(result_text, "()-?.!_="),
-            reply_markup=get_main_menu_keyboard(),
-            parse_mode="MarkdownV2"
-        )
-        
-        logger.info(f"Женский расчет завершен для пользователя {message.from_user.id}: {prayers_data}")
-        
+        heading = f"Расчёт намазов с {format_date(maturity_date)} по {format_date(prayer_start_date)}"
+        if any(prayers_data.values()):
+            heading += "\nВ формуле предусмотрена надбавка 1%."
+        await show_regular_calculation(message, state, prayers_data, heading)
+
     except Exception as e:
         logger.error(f"Ошибка при расчете намазов для женщины {message.from_user.id}: {e}")
         await message.answer(
@@ -1200,7 +1205,7 @@ async def perform_female_calculation(message: Message, state: FSMContext, prayer
             parse_mode="MarkdownV2"
         )
     
-    await state.clear()
+        await state.clear()
 
 # ======================================
 # ОБРАБОТЧИКИ РУЧНОГО ВВОДА НАМАЗОВ
@@ -1264,7 +1269,7 @@ async def process_individual_prayer_input(message: Message, state: FSMContext):
     
     prayer_name = config.PRAYER_TYPES[prayer_type]
     await message.answer(
-        f"✅ {prayer_name}: {int(count)} намазов сохранено\n\n"
+        f"✅ {prayer_name}: {int(count)} намазов в черновике\n\n"
         f"Выбери следующий намаз или заверши ввод:",
         reply_markup=get_individual_prayer_input_keyboard(prayer_type, individual_prayers),
         parse_mode="MarkdownV2"
@@ -1286,40 +1291,11 @@ async def finish_individual_input(callback: CallbackQuery, state: FSMContext):
         await state.clear()
         return
     
-    # Обновляем только введенные намазы
-    await prayer_service.update_specific_prayers(callback.from_user.id, individual_prayers)
-    
-    # Получаем все намазы для отображения результата
-    all_prayers = await prayer_service.get_user_prayers(callback.from_user.id)
-    prayers_dict = {p.prayer_type: p.total_missed for p in all_prayers}
-    
-    # Формируем текст результата только для введенных намазов
-    result_text = "📊 *Результат ввода:*\n\n"
-    
-    total_entered = sum(individual_prayers.values())
-    result_text += f"📝 *Введено намазов: {total_entered}*\n\n"
-    
-    result_text += "*Обновленные намазы:*\n"
-    for prayer_type, count in individual_prayers.items():
-        prayer_name = config.PRAYER_TYPES[prayer_type]
-        result_text += f"🕌 {prayer_name}: {count}\n"
-    
-    # Показываем информацию о существующих намазах
-    existing_prayers = [p for p in all_prayers if p.prayer_type not in individual_prayers and p.total_missed > 0]
-    if existing_prayers:
-        result_text += "\n*Существующие намазы (без изменений):*\n"
-        for prayer in existing_prayers:
-            prayer_name = config.PRAYER_TYPES[prayer.prayer_type]
-            result_text += f"🕌 {prayer_name}: {prayer.total_missed}\n"
-    
-    result_text += "\n🤲 Пусть Аллах облегчит тебе восполнение!"
-    
-    await callback.message.edit_text(
-        escape_markdown(result_text, "()-?.!_="),
-        parse_mode="MarkdownV2"
+    text, keyboard = await prepare_calculation_preview(
+        callback.from_user.id, state, individual_prayers, "Индивидуальный расчёт", individual=True,
     )
-    await callback.message.answer("Возвращаемся в главное меню:", reply_markup=get_main_menu_keyboard())
-    await state.clear()
+    await callback.answer()
+    await callback.message.edit_text(text, reply_markup=keyboard)
 
 # ======================================
 # СЛУЖЕБНЫЕ ФУНКЦИИ
