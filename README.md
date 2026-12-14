@@ -1,6 +1,16 @@
 # 🕌 Яшел Трекер - Трекер пропущенных намазов
 
-Telegram-бот для отслеживания и восполнения пропущенных намазов с использованием Python, aiogram и SQLite.
+Telegram-бот и сайт для учёта и восполнения пропущенных намазов и постов.
+
+## Карта проекта
+
+- [Памятка для следующей сессии](HANDOFF.md) — архитектура, запуск, проверки и состояние последнего релиза.
+- `HANDOFF.local.md` — локальная памятка с адресами и путями на VPS, сведениями о резервных копиях и окружении этого компьютера.
+- [Приложение](app/README.md) — Telegram-бот, HTTP API, база данных, сервисы и фоновые задачи.
+- [Веб-интерфейс](web/README.md) — сайт, Telegram Mini App и страницы личного кабинета.
+- [Развёртывание](docker/README.md), [миграции](migrations/README.md), [тесты](tests/README.md) и [инструкции](docs/README.md).
+
+В `data/` хранятся локальная SQLite и скачанные копии, в `docker/logs/` — журналы локального контейнера, в `tmp/` — старые рабочие материалы, в `output/` — локальные выгрузки. Каталоги `node_modules/`, `.next/`, `.venv/` и кеши создаются инструментами.
 
 ## 🌟 Функционал
 
@@ -80,9 +90,9 @@ Telegram-бот для отслеживания и восполнения про
 
 ### Вариант 1: Docker (рекомендуется)
 
-1. Клонируйте репозиторий:
+1. Задайте `REPOSITORY_URL` со своим адресом репозитория и клонируйте его.
 ```bash
-git clone <repository_url>
+git clone "$REPOSITORY_URL" yashel_tracker
 cd yashel_tracker
 ```
 
@@ -132,6 +142,7 @@ python main.py
 ```
 yashel_tracker/
 ├── app/
+│   ├── api/                    # FastAPI, авторизация и HTTP-маршруты
 │   ├── bot/                    # Логика Telegram бота
 │   │   ├── handlers/           # Обработчики сообщений
 │   │   │   ├── common/         # Общие команды (start, help, cancel)
@@ -163,14 +174,19 @@ yashel_tracker/
 │   │   │   ├── user_service.py               # Управление пользователями
 │   │   │   ├── broadcast_service.py          # Рассылки
 │   │   │   └── statistics_service.py         # Статистика
+│   │   ├── i18n/               # Переводы Telegram-бота
 │   │   └── config.py           # Конфигурация
 │   └── tasks/                  # Фоновые задачи
 │       ├── daily_notifications.py # Ежедневные уведомления
 │       └── scheduler.py           # Планировщик
 ├── docker/                     # Docker конфигурация
-├── migrations/                 # SQL миграции
+├── docs/                       # Инструкции и план веб-части
+├── migrations/                 # Схема SQLite и миграции
 │   ├── create_tables.sql       # Создание таблиц
-│   └── migrate_v2.py           # Миграция структуры БД
+│   ├── migrate_v2.py           # Миграция структуры БД
+│   └── migrate_v3.py           # Язык пользователя и одноразовые коды
+├── tests/                      # Проверки API, бота и бизнес-логики
+├── web/                        # Сайт на Next.js и Telegram Mini App
 └── main.py                     # Точка входа
 ```
 

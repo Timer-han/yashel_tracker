@@ -1,36 +1,21 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Сайт и Telegram Mini App
 
-## Getting Started
+Next.js App Router, React и next-intl обслуживают личный кабинет, страницы учёта намазов и постов, настройки и разделы для модераторов и администраторов. Интерфейс поддерживает русский, татарский и английский.
 
-First, run the development server:
+- [Страницы](src/app/README.md) — публичный вход, личный кабинет и маршруты по ролям.
+- [Компоненты](src/components/README.md) — навигация, виджеты и общие элементы интерфейса.
+- [Взаимодействие с API](src/lib/README.md) — HTTP-запросы, состояния и типы данных.
+- [Локализация](src/i18n/README.md), [тексты интерфейса](src/messages/README.md) и [статические ресурсы](public/README.md).
+
+## Запуск и проверка
+
+Выполните команды из каталога `web/`. Docker использует Node.js 22. Скопируйте [шаблон настроек](.env.local.example) в `.env.local` и укажите адрес запущенного API. Для виджета Telegram задайте имя тестового бота без `@`.
 
 ```bash
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Откройте [локальную страницу](http://localhost:3000/ru). `npm run lint`, `npx tsc --noEmit` и `npm run build` проверяют веб-часть. `npm run start` запускает уже собранную версию.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`next.config.ts` перенаправляет запросы `/api` на `API_INTERNAL_URL`. Docker получает этот адрес и `NEXT_PUBLIC_TELEGRAM_BOT_USERNAME` при сборке. Для проверки настоящего входа Mini App откройте HTTPS-адрес из Telegram. Описание выпуска и дополнительные проверки собраны в [корневой памятке](../HANDOFF.md).

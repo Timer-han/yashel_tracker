@@ -21,6 +21,7 @@ wheels/
 *.egg
 
 .env
+/HANDOFF.local.md
 *.db
 *.db-journal
 data/

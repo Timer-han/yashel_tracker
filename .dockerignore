@@ -7,6 +7,7 @@ data
 logs
 docker/logs
 README.md
+HANDOFF.local.md
 .vscode
 .idea
 __pycache__
