@@ -1,0 +1,602 @@
+[
+  {
+    "commit": "2f95ead297fd3a760642b224167b0b1d2671d04f",
+    "date": "2026-12-14",
+    "ru": "Добавили карту проекта и инструкции по запуску, проверкам и развёртыванию.",
+    "en": "Documented the project structure, local setup, checks, and deployment.",
+    "tt": "Проект төзелеше, җибәрү, тикшерү һәм урнаштыру тәртибе язылды.",
+    "details": {
+      "ru": "В HANDOFF.md собрали точки входа в код и порядок выпуска. README в каталогах объясняют, где искать обработчики бота, маршруты API, страницы сайта и тесты.",
+      "en": "HANDOFF.md brings together code entry points and release steps. Directory READMEs show where to find bot handlers, API routes, website pages, and tests.",
+      "tt": "HANDOFF.md файлында кодның башлангыч нокталары һәм чыгарылыш тәртибе тупланды. Каталоглардагы README файллары бот эшкәрткечләрен, API маршрутларын, сайт битләрен һәм тестларны табарга ярдәм итә."
+    }
+  },
+  {
+    "commit": "db103cfce3ebb5746e55c760a0649dec89c0c710",
+    "date": "2026-12-07",
+    "ru": "Автоматические напоминания учитывают настройку пользователя.",
+    "en": "Automatic reminders respect the user’s notification setting.",
+    "tt": "Автоматик искәртмәләр кулланучы көйләвен исәпкә ала.",
+    "details": {
+      "ru": "Планировщик проверяет сохранённую настройку перед автоматической отправкой. Если напоминания отключены, бот пропускает такого пользователя.",
+      "en": "Scheduled jobs check the saved preference before sending a reminder. The bot skips users who have turned reminders off.",
+      "tt": "Планлаштыргыч искәртмә җибәрер алдыннан сакланган көйләүне тикшерә. Искәртмәләр сүндерелгән булса, бот ул кулланучыга хәбәр җибәрми."
+    }
+  },
+  {
+    "commit": "dc5142a22f78e7b7fa37603df3fb0cb33f215199",
+    "date": "2026-12-05",
+    "ru": "Модераторы могут смотреть статистику за готовые периоды, а на сайте — и за свой диапазон дат.",
+    "en": "Moderators can view preset reporting periods and choose custom dates on the website.",
+    "tt": "Модераторлар әзер чорлар буенча статистиканы карый, ә сайтта үз даталарын да сайлый ала.",
+    "details": {
+      "ru": "Отчёт показывает новые аккаунты, пользователей с записями о намазах и количество записей. Можно выбрать 7, 30 или 90 дней. На сайте доступны свои даты, причём обе границы входят в отчёт.",
+      "en": "The report counts new accounts, users with prayer history, and history entries. Choose 7, 30, or 90 days, or enter custom dates on the website. Both boundary dates are included.",
+      "tt": "Хисап яңа аккаунтларны, намаз язмалары булган кулланучыларны һәм язмалар санын күрсәтә. 7, 30 яки 90 көнне, ә сайтта үз даталарыгызны да сайлап була. Ике чик көне дә исәпкә алына."
+    }
+  },
+  {
+    "commit": "1d4534eefa4310283a5af0ab3ad8fd255f8154aa",
+    "date": "2026-12-05",
+    "ru": "При открытии сайта как Telegram Mini App вход выполняется автоматически.",
+    "en": "The website now signs users in automatically when opened as a Telegram Mini App.",
+    "tt": "Сайт Telegram Mini App аша ачылганда керү автоматик рәвештә башкарыла.",
+    "details": {
+      "ru": "Откройте сайт кнопкой в боте, и он создаст сеанс после проверки данных Telegram. В обычном браузере по-прежнему доступны виджет входа и одноразовый код.",
+      "en": "Open the site using the bot’s button and it creates a session after verifying the data from Telegram. The login widget and one-time code remain available in a regular browser.",
+      "tt": "Сайтны боттагы төймә аша ачкач, Telegram мәгълүматы тикшерелә һәм сеанс булдырыла. Гадәти браузерда виджет яки бер тапкыр кулланыла торган код аша кереп була."
+    }
+  },
+  {
+    "commit": "b0bf4905538f3ad914051998d4b8e121e132b2cf",
+    "date": "2026-12-05",
+    "ru": "В личном чате бот показывает кнопку сайта в ответ на /start.",
+    "en": "The bot’s /start reply in private chats now includes a website button.",
+    "tt": "Шәхси чатта бот /start боерыгына сайт төймәсе белән җавап бирә.",
+    "details": {
+      "ru": "Кнопка появляется в ответе на /start в личном чате, если для бота задан HTTPS-адрес сайта. Она открывает трекер внутри Telegram.",
+      "en": "The /start reply in a private chat includes the button when the bot has an HTTPS site address. It opens the tracker inside Telegram.",
+      "tt": "Ботка сайтның HTTPS адресы көйләнгән булса, шәхси чатта /start җавабында төймә чыга. Ул трекерны Telegram эчендә ача."
+    }
+  },
+  {
+    "commit": "787a1a0fcd722b26d2922614f66c79439d774d48",
+    "date": "2026-12-05",
+    "ru": "Обновили Next.js и зависимости сайта.",
+    "en": "Updated Next.js and the website’s dependencies.",
+    "tt": "Next.js һәм сайт бәйлелекләре яңартылды.",
+    "details": {
+      "ru": "Вместе с пакетами сайта обновили файл точных версий зависимостей и конфигурацию сборки. Изменение относится к технической подготовке публичного сайта.",
+      "en": "The website’s package update also refreshed its dependency lockfile and build configuration as part of preparing the public site.",
+      "tt": "Сайт пакетлары белән бергә бәйлелекләрнең төгәл версияләре файлы һәм җыю көйләүләре дә яңартылды. Бу ачык сайтны әзерләүгә кагыла."
+    }
+  },
+  {
+    "commit": "3df5132a942dd6a75425b1cbfb5f7b0dd1bfb546",
+    "date": "2026-12-04",
+    "ru": "Если аккаунт не загрузился, сайт показывает ошибку и даёт повторить попытку.",
+    "en": "A failed account load now shows an error with a retry option.",
+    "tt": "Аккаунт йөкләнмәсә, сайт хатаны күрсәтә һәм кабатлап карарга мөмкинлек бирә.",
+    "details": {
+      "ru": "На страницах личного кабинета при сбое запроса появляется сообщение и кнопка «Повторить». Можно ещё раз загрузить аккаунт с той же страницы.",
+      "en": "When an account request fails, the affected dashboard pages show a message and a Retry button. Users can reload their account from the same page.",
+      "tt": "Аккаунт соравы уңышсыз булса, шәхси кабинет битләрендә хәбәр һәм «Кабатларга» төймәсе чыга. Аккаунтны шул ук биттән яңадан йөкләп була."
+    }
+  },
+  {
+    "commit": "c4960cbd6d9763c9c72343a9d2e328e96bf998c4",
+    "date": "2026-12-04",
+    "ru": "Добавили проверки ввода в калькуляторе намазов и убрали личные сведения из части журналов.",
+    "en": "Added validation to the prayer calculator and removed personal details from affected logs.",
+    "tt": "Намаз калькуляторына кертелгән мәгълүмат тикшерелә, кайбер журналлардан шәхси мәгълүмат алынды.",
+    "details": {
+      "ru": "Некорректные данные калькулятора теперь отклоняются с понятной ошибкой. Из журналов убрали вывод содержимого отдельных полей профиля и диалога.",
+      "en": "Invalid calculator input now returns a clear error. Affected logs no longer print the contents of certain profile and conversation fields.",
+      "tt": "Калькулятордагы ялгыш мәгълүмат кире кагыла һәм аңлаешлы хата күрсәтелә. Журналларга профильнең һәм сөйләшүнең кайбер кырларының эчтәлеге чыгарылмый."
+    }
+  },
+  {
+    "commit": "5f0c12bb2b73c39d25ed707f3bee23878d8866c0",
+    "date": "2026-12-04",
+    "ru": "Упростили ввод одноразового кода и уточнили сообщения об ошибках при входе через Telegram.",
+    "en": "Improved one-time code entry and clarified Telegram sign-in errors.",
+    "tt": "Бер тапкыр кулланыла торган кодны кертү җиңеләйде, Telegram аша керү хаталары аңлаешлырак булды.",
+    "details": {
+      "ru": "Форма принимает код как последовательность цифр, в том числе с нулём в начале. При сбое входа через виджет сайт показывает ошибку и оставляет доступной форму для кода.",
+      "en": "The form accepts a sequence of digits, including a leading zero. If widget sign-in fails, the site shows an error and keeps the code form available.",
+      "tt": "Форма башында ноль булган саннар тезмәсен дә кабул итә. Виджет аша керү уңышсыз булса, сайт хатаны күрсәтә һәм код формасын ачык калдыра."
+    }
+  },
+  {
+    "commit": "335edbe5076467bf53b84970ef729e90e1402bc8",
+    "date": "2026-12-04",
+    "ru": "Исправили кнопки учёта постов и сохранение одновременных изменений счётчика.",
+    "en": "Fixed fasting controls and preserved concurrent changes to the counter.",
+    "tt": "Ураза исәбе төймәләре төзәтелде, санагычка бер үк вакытта кертелгән үзгәрешләр саклана.",
+    "details": {
+      "ru": "Кнопки учёта постов передают нужное действие. Счётчик обновляется относительно текущего значения в базе, сохраняя отметки, сделанные почти одновременно.",
+      "en": "Fasting controls now submit the intended action. The database applies changes to the current counter value so nearly simultaneous actions are preserved.",
+      "tt": "Ураза исәбе төймәләре тиешле гамәлне җибәрә. Гамәлләр базадагы соңгы санга кулланыла, шуңа бер үк вакытта диярлек куелган билгеләр саклана."
+    }
+  },
+  {
+    "commit": "f4ad52a06369f583644f02e0b4184dbe56c50de5",
+    "date": "2026-12-04",
+    "ru": "Счётчики намазов и история сохраняются одной операцией.",
+    "en": "Prayer counters and their history are saved together in a single transaction.",
+    "tt": "Намаз санагычлары һәм үзгәрешләр тарихы бер операциядә саклана.",
+    "details": {
+      "ru": "Изменение счётчика намазов и запись в историю подтверждаются вместе. При ошибке база откатывает обе части операции.",
+      "en": "A prayer counter change and its history entry are committed together. If the operation fails, the database rolls back both parts.",
+      "tt": "Намаз санагычы үзгәреше һәм тарих язмасы бергә раслана. Хата булса, база операциянең ике өлешен дә кире кайтара."
+    }
+  },
+  {
+    "commit": "442697af2fa3a6d37fe9394b53c30ddfd8abf4a3",
+    "date": "2026-12-04",
+    "ru": "Назначение и отзыв прав теперь одинаково работают в боте и на сайте.",
+    "en": "Role grants and removals now behave consistently in the bot and web API.",
+    "tt": "Ботта һәм сайтта хокуклар бирү һәм алу бер үк кагыйдә буенча эшли.",
+    "details": {
+      "ru": "Бот и сайт используют общую логику для назначения и снятия ролей. Это согласует записи о правах с ролью, которую видит пользователь.",
+      "en": "The bot and website share the same logic for granting and revoking roles. This keeps stored permissions aligned with the user’s visible role.",
+      "tt": "Бот һәм сайт рольләрне бирү һәм алу өчен уртак кагыйдәләр куллана. Сакланган хокуклар кулланучы күргән рольгә туры килә."
+    }
+  },
+  {
+    "commit": "bd5a2d1c2c3a452ee87c32107f16f75a729d7865",
+    "date": "2026-12-04",
+    "ru": "Исправили расчёт возраста в статистике и фильтрах модератора.",
+    "en": "Corrected age calculations in moderator statistics and filters.",
+    "tt": "Модератор статистикасында һәм фильтрларында яшь исәпләү төзәтелде.",
+    "details": {
+      "ru": "Для возрастных групп и фильтров возраст считают по полным годам. День и месяц рождения учитываются при определении, исполнился ли очередной год.",
+      "en": "Age groups and moderator filters use completed years. The birth month and day determine whether the next birthday has passed.",
+      "tt": "Яшь төркемнәре һәм модератор фильтрлары тулы елларны куллана. Чираттагы яшь тулганмы икәнен туган көн һәм ай буенча билгелиләр."
+    }
+  },
+  {
+    "commit": "6f67140b9842370941e35362d9f24d3b3fd2c1bd",
+    "date": "2026-12-02",
+    "ru": "Появился сайт с личным кабинетом, входом через Telegram, учётом намазов и постов и статистикой.",
+    "en": "Launched the website with Telegram sign-in, an account dashboard, prayer and fasting tracking, and statistics.",
+    "tt": "Telegram аша керү, шәхси кабинет, намаз һәм ураза исәбе һәм статистика булган сайт барлыкка килде.",
+    "details": {
+      "ru": "В личном кабинете можно рассчитать пропущенное, отмечать восполненное и смотреть прогресс. Данные общие с Telegram-ботом, а интерфейс сайта доступен на русском, татарском и английском.",
+      "en": "The dashboard lets users calculate missed obligations, mark makeups, and see progress. It shares data with the Telegram bot and supports Russian, Tatar, and English.",
+      "tt": "Шәхси кабинетта каза санын исәпләп, үтәлгәнен билгеләп һәм алгарышны карап була. Мәгълүмат Telegram бот белән уртак, сайт русча, татарча һәм инглизчә эшли."
+    }
+  },
+  {
+    "commit": "408be8826384dbd9bc0d6b9460a43a6d0c484dde",
+    "date": "2026-01-12",
+    "ru": "Расширили README с описанием проекта и инструкциями по запуску.",
+    "en": "Expanded the README with project information and setup instructions.",
+    "tt": "README файлына проект тасвирламасы һәм җибәрү күрсәтмәләре өстәлде.",
+    "details": {
+      "ru": "В корневом README подробнее описали возможности бота, состав проекта и варианты запуска. Инструкции собраны рядом с кодом, на который они ссылаются.",
+      "en": "The root README explains more about the bot’s features, project structure, and setup options. Instructions live alongside the code they refer to.",
+      "tt": "Төп README файлында бот мөмкинлекләре, проект төзелеше һәм җибәрү юллары тулырак язылды. Күрсәтмәләр тиешле код янында урнашкан."
+    }
+  },
+  {
+    "commit": "d8cb0f54a459dfdd8d9498a40d7a2f274a87eb61",
+    "date": "2025-09-04",
+    "ru": "В женском сценарии калькулятора намазов скрыли кнопку инструкции.",
+    "en": "Hid the guide button in the women’s prayer calculator flow.",
+    "tt": "Хатын-кызлар өчен намаз калькуляторында кулланма төймәсе яшерелде.",
+    "details": {
+      "ru": "Кнопку убрали из клавиатуры женского калькулятора. Сам расчёт по-прежнему запускается из его меню.",
+      "en": "The guide button was removed from the women’s calculator keyboard. The calculation can still be started from that menu.",
+      "tt": "Хатын-кызлар калькуляторы клавиатурасыннан кулланма төймәсе алынды. Исәпләүне шул менюдан башларга була."
+    }
+  },
+  {
+    "commit": "d19a5873892f992bed010a4411f09fea518950a4",
+    "date": "2025-09-02",
+    "ru": "В мужском сценарии калькулятора намазов скрыли кнопку обучения.",
+    "en": "Hid the tutorial button in the men’s prayer calculator flow.",
+    "tt": "Ир-атлар өчен намаз калькуляторында өйрәтү төймәсе яшерелде.",
+    "details": {
+      "ru": "В меню мужского калькулятора скрыли отдельный пункт обучения. Действия для ввода данных и расчёта остались на клавиатуре.",
+      "en": "The separate tutorial entry was hidden from the men’s calculator menu. Data entry and calculation actions remained on the keyboard.",
+      "tt": "Ир-атлар калькуляторы менюсында аерым өйрәтү пункты яшерелде. Мәгълүмат кертү һәм исәпләү гамәлләре клавиатурада калды."
+    }
+  },
+  {
+    "commit": "3fa1aea6c6abdf7512ac41b2368241c3453c35ce",
+    "date": "2025-09-02",
+    "ru": "Уточнили тексты регистрации, статистики и калькуляторов намазов и постов.",
+    "en": "Revised the registration, statistics, prayer calculator, and fasting calculator copy.",
+    "tt": "Теркәлү, статистика, намаз һәм ураза калькуляторлары текстлары төгәлләштерелде.",
+    "details": {
+      "ru": "Обновили общие сообщения бота и подсказки в нескольких диалогах. В том же изменении поправили шаги женского калькулятора и связанные вычисления.",
+      "en": "Common bot messages and prompts in several flows were updated. The same change revised steps and related calculations in the women’s calculator.",
+      "tt": "Ботның гомуми хәбәрләре һәм берничә сөйләшүдәге киңәшләре яңартылды. Хатын-кызлар калькуляторының адымнары һәм бәйле исәпләүләр дә төзәтелде."
+    }
+  },
+  {
+    "commit": "dfa511f4d860faa66767dc4bfca2a29e9feaa313",
+    "date": "2025-09-01",
+    "ru": "Внесли небольшие правки в подсказки калькулятора намазов.",
+    "en": "Made small wording changes to the prayer calculator prompts.",
+    "tt": "Намаз калькуляторы киңәшләренең тексты бераз үзгәртелде.",
+    "details": {
+      "ru": "Выделили вопрос о регулярности цикла, поправили фразу в пояснении об истихаде и уточнили формулировку запроса даты беременности.",
+      "en": "The cycle regularity question was emphasized, a sentence about istihada was corrected, and the pregnancy date prompt was reworded.",
+      "tt": "Циклның даимилеге турындагы сорау аерып күрсәтелде, истихада аңлатмасы һәм йөклелек датасын сорау тексты төзәтелде."
+    }
+  },
+  {
+    "commit": "56ef793899f15ccfc7a7506866ff9ccd17a00264",
+    "date": "2025-09-01",
+    "ru": "Подготовили первую рабочую версию бота к запуску и обновили его тексты.",
+    "en": "Prepared the first working bot release for production and updated its messages.",
+    "tt": "Ботның беренче эшли торган версиясе чыгарылышка әзерләнде, хәбәрләре яңартылды.",
+    "details": {
+      "ru": "Зафиксировали версию первой рабочей сборки и расширили набор текстов, которые бот показывает пользователю.",
+      "en": "Recorded the version of the initial working build and expanded the set of messages displayed by the bot.",
+      "tt": "Беренче эшли торган җыелманың версиясе билгеләнде һәм ботта күрсәтелә торган хәбәрләр җыелмасы киңәйтелде."
+    }
+  },
+  {
+    "commit": "dd0e7fb6c847de9842bed0577c1f8cc0440b665f",
+    "date": "2025-09-01",
+    "ru": "Переписали подсказки и сообщения калькулятора намазов.",
+    "en": "Rewrote the prayer calculator’s prompts and messages.",
+    "tt": "Намаз калькуляторының киңәшләре һәм хәбәрләре яңадан язылды.",
+    "details": {
+      "ru": "Уточнили формулировки в последовательности вопросов женского калькулятора. Пользователю дают больше контекста перед вводом дат и ответов.",
+      "en": "Prompts throughout the women’s calculator were revised. They give users more context before entering dates and answers.",
+      "tt": "Хатын-кызлар калькуляторы сорауларының тексты төгәлләштерелде. Дата һәм җавап кертер алдыннан кулланучыга күбрәк аңлатма бирелә."
+    }
+  },
+  {
+    "commit": "da88e87ca06da1c5f96e0eec01ad9b67692198ef",
+    "date": "2025-09-01",
+    "ru": "Исправили расчёт намазов с учётом беременности.",
+    "en": "Corrected prayer calculations that account for pregnancy.",
+    "tt": "Йөклелекне исәпкә алып намаз санау төзәтелде.",
+    "details": {
+      "ru": "Исправление затронуло ввод сведений о беременности и передачу этих данных в алгоритм, который рассчитывает пропущенные намазы.",
+      "en": "The fix updated how pregnancy information is entered and passed to the algorithm that calculates missed prayers.",
+      "tt": "Йөклелек турында мәгълүмат кертү һәм аны каза намазларын санаучы алгоритмга тапшыру төзәтелде."
+    }
+  },
+  {
+    "commit": "54542babae9eb3491cd5e79e7784c410ff5787b0",
+    "date": "2025-09-01",
+    "ru": "Исправили расчёт намазов и связанные действия учёта в боте.",
+    "en": "Fixed prayer calculation and related tracking actions in the bot.",
+    "tt": "Ботта намаз исәпләү һәм аңа бәйле гамәлләр төзәтелде.",
+    "details": {
+      "ru": "Поправили обработку расчёта и сохранения результата. В меню учёта обновили действия и кнопки для работы с посчитанными намазами.",
+      "en": "Calculation and result saving were corrected. Tracking menus were updated with actions and buttons for working with the calculated prayers.",
+      "tt": "Исәпләү һәм нәтиҗәне саклау төзәтелде. Исәп менюсында саналган намазлар белән эшләү гамәлләре һәм төймәләре яңартылды."
+    }
+  },
+  {
+    "commit": "e6a4d7aef933e3434223ec369997376bdbd4e6de",
+    "date": "2025-09-01",
+    "ru": "Исправили сценарий калькулятора намазов для мужчин.",
+    "en": "Fixed the men’s prayer calculator flow.",
+    "tt": "Ир-атлар өчен намаз калькуляторы төзәтелде.",
+    "details": {
+      "ru": "Уточнили последовательность вопросов мужского калькулятора и сохранение ответов между шагами.",
+      "en": "Revised the sequence of prompts in the men’s calculator and how answers are carried between steps.",
+      "tt": "Ир-атлар калькуляторы сорауларының тәртибе һәм адымнар арасында җавапларны саклау төгәлләштерелде."
+    }
+  },
+  {
+    "commit": "e26c70f6aa1191b1299b62270c9dea8fadd4e43a",
+    "date": "2025-09-01",
+    "ru": "Переработали калькулятор пропущенных намазов для женщин в версии 0.9.5.",
+    "en": "Reworked the women’s missed-prayer calculator in version 0.9.5.",
+    "tt": "0.9.5 версиясендә хатын-кызлар өчен каза намазлары калькуляторы яңадан эшләнде.",
+    "details": {
+      "ru": "В калькуляторе появился многошаговый диалог, который собирает сведения о цикле и исключаемых периодах. Подсказки объясняют, какие данные нужны на каждом шаге.",
+      "en": "The calculator introduced a multi-step flow for collecting cycle information and excluded periods. Prompts explain what information each step requires.",
+      "tt": "Калькулятор цикл һәм исәпкә керми торган чорлар турында мәгълүматны берничә адымда җыя башлады. Һәр адымда кирәкле мәгълүмат аңлатыла."
+    }
+  },
+  {
+    "commit": "c5d43c41c446ff27a04c5b15130723c0ccc80db1",
+    "date": "2025-08-24",
+    "ru": "Исправили вывод статистики в меню модератора.",
+    "en": "Corrected the statistics shown in the moderator menu.",
+    "tt": "Модератор менюсында статистиканы күрсәтү төзәтелде.",
+    "details": {
+      "ru": "Бот экранирует знаки пунктуации перед отправкой отчёта. Telegram может отобразить статистику с форматированием MarkdownV2.",
+      "en": "The bot escapes punctuation before sending the report so Telegram can display its MarkdownV2 formatting.",
+      "tt": "Хисапны җибәргәнче, бот тыныш билгеләрен MarkdownV2 кагыйдәләре буенча әзерли. Telegram статистиканы тиешле бизәлеш белән күрсәтә."
+    }
+  },
+  {
+    "commit": "087781aeafedb53ecc93c96d7ef18f2758b10c3a",
+    "date": "2025-08-24",
+    "ru": "Исправили вывод личной статистики в боте.",
+    "en": "Corrected the way the bot displays personal statistics.",
+    "tt": "Ботта шәхси статистиканы күрсәтү төзәтелде.",
+    "details": {
+      "ru": "Если пропущенных намазов и постов ещё нет в учёте, экран статистики показывает подсказку по дальнейшим действиям.",
+      "en": "When no missed prayers or fasts have been logged, the statistics screen shows guidance on what to do next.",
+      "tt": "Каза намазлары һәм уразалар әле теркәлмәгән булса, статистика бите алга таба нишләргә кирәклеген күрсәтә."
+    }
+  },
+  {
+    "commit": "010958ace290909fa897ea8830ec00fb299fac80",
+    "date": "2025-08-24",
+    "ru": "Перевели сообщения на MarkdownV2 и обновили расписание ежедневных сообщений и напоминаний.",
+    "en": "Moved bot messages to MarkdownV2 and updated scheduling for daily messages and reminders.",
+    "tt": "Бот хәбәрләре MarkdownV2 форматына күчте, көндәлек хәбәрләр һәм искәртмәләр расписаниесе яңартылды.",
+    "details": {
+      "ru": "Обновили форматирование подсказок, меню и рассылок. В планировщике переработали ежедневные мотивационные сообщения и напоминания о намазах.",
+      "en": "Prompts, menus, and broadcasts received updated formatting. The scheduler was revised for daily motivational messages and prayer reminders.",
+      "tt": "Киңәшләр, менюлар һәм таратма хәбәрләр яңача бизәлде. Планлаштыргычта көндәлек дәртләндерү хәбәрләре һәм намаз искәртмәләре яңартылды."
+    }
+  },
+  {
+    "commit": "d25f255fdc132ef9b9bf80d87d1ff175fcd2285a",
+    "date": "2025-08-16",
+    "ru": "Внесли небольшие правки в оформление главного меню.",
+    "en": "Made a small visual update to the main menu.",
+    "tt": "Баш меню бизәлеше бераз үзгәртелде.",
+    "details": {
+      "ru": "В меню модератора и администратора поставили кнопку «Посты» перед кнопкой расчёта намазов.",
+      "en": "In moderator and administrator menus, Fasting was moved above the prayer calculation button.",
+      "tt": "Модератор һәм администратор менюларында «Уразалар» төймәсе намаз исәпләү төймәсеннән алга күчерелде."
+    }
+  },
+  {
+    "commit": "fa3c4fa64ff56cb830d4cde8e498ecf9e7957218",
+    "date": "2025-08-16",
+    "ru": "Обновили оформление кнопок главного меню бота.",
+    "en": "Updated the appearance of the bot’s main menu buttons.",
+    "tt": "Ботның баш меню төймәләре яңача бизәлде.",
+    "details": {
+      "ru": "В меню модератора и администратора перегруппировали личные действия и инструменты управления. Отметка намазов стала одним из первых пунктов.",
+      "en": "Moderator and administrator menus regrouped personal and management actions. Marking prayers became one of the first options.",
+      "tt": "Модератор һәм администратор менюларында шәхси гамәлләр һәм идарә кораллары яңача төркемләнде. Намазларны билгеләү беренче пунктларның берсе булды."
+    }
+  },
+  {
+    "commit": "9069bc0afda09c9e2d16da1b1f3d5b9379f13b07",
+    "date": "2025-08-16",
+    "ru": "Подправили оформление главного меню и подсказок калькулятора намазов.",
+    "en": "Adjusted the main menu and the prayer calculator’s prompts.",
+    "tt": "Баш меню һәм намаз калькуляторы киңәшләренең бизәлеше төзәтелде.",
+    "details": {
+      "ru": "В обычном меню отметку намазов поставили выше калькулятора. Подсказка для ввода числа пропущенных намазов получила форматирование Telegram.",
+      "en": "The regular menu moved prayer tracking above the calculator. The prompt for entering missed prayers received Telegram formatting.",
+      "tt": "Гадәти менюда намазларны билгеләү калькулятордан өскә күчерелде. Каза намазлары санын кертү киңәше Telegram форматында күрсәтелә."
+    }
+  },
+  {
+    "commit": "f679970a538009b9dd05e98bbadde2ab3e110de0",
+    "date": "2025-08-16",
+    "ru": "Уточнили приветствие, тексты регистрации и подсказки по постам.",
+    "en": "Refined the welcome message, registration copy, and fasting prompts.",
+    "tt": "Сәламләү, теркәлү һәм ураза турындагы текстлар төгәлләштерелде.",
+    "details": {
+      "ru": "Обновили формулировки в первом сообщении бота, при регистрации и в разделе постов. Также изменили подписи в главном меню.",
+      "en": "The opening bot message, registration, and fasting section received revised wording. Main menu labels were also updated.",
+      "tt": "Ботның беренче хәбәре, теркәлү һәм ураза бүлеге текстлары яңартылды. Баш меню язулары да үзгәртелде."
+    }
+  },
+  {
+    "commit": "b73cdadfca3b1dfada3c3007ecfb7824e79ec035",
+    "date": "2025-08-16",
+    "ru": "Обновили выделение жирным в сообщениях бота.",
+    "en": "Updated bold formatting in bot messages.",
+    "tt": "Бот хәбәрләрендә калын хәрефләр белән аерып күрсәтү яңартылды.",
+    "details": {
+      "ru": "Привели выделения к единому стилю в справке, регистрации, статистике, расчётах и служебных меню.",
+      "en": "Standardized emphasis across help, registration, statistics, calculators, and management menus.",
+      "tt": "Белешмәдә, теркәлүдә, статистикада, калькуляторларда һәм идарә менюларында калын хәрефләр бердәм стильгә китерелде."
+    }
+  },
+  {
+    "commit": "333af36c3729778cf36286c660acbbfcb78373f5",
+    "date": "2025-08-16",
+    "ru": "Скорректировали время запуска запланированных задач бота.",
+    "en": "Adjusted when scheduled bot jobs run.",
+    "tt": "Ботның планлаштырылган биремнәрен башлау вакыты үзгәртелде.",
+    "details": {
+      "ru": "Ежедневные задачи напоминаний и статистики перенесли на три часа раньше по времени планировщика.",
+      "en": "Daily reminder and statistics jobs were moved three hours earlier in the scheduler.",
+      "tt": "Көндәлек искәртмә һәм статистика биремнәре планлаштыргычта өч сәгатькә алгарак күчерелде."
+    }
+  },
+  {
+    "commit": "fbce9de97c38d0eb513cee077785183147ce5ecb",
+    "date": "2025-08-16",
+    "ru": "Добавили способ расчёта пропущенных постов для женщин и обновили тексты бота.",
+    "en": "Added a way for women to calculate missed fasting days and updated bot messages.",
+    "tt": "Хатын-кызлар өчен каза уразаларын исәпләү ысулы өстәлде, бот хәбәрләре яңартылды.",
+    "details": {
+      "ru": "Женский сценарий расчёта постов запрашивает дополнительные данные. Инструкции в разделе постов и других меню стали подробнее.",
+      "en": "The women’s fasting estimate asks for additional information. Instructions in fasting and other menus were expanded.",
+      "tt": "Хатын-кызларның ураза исәбе өстәмә мәгълүмат сорый. Ураза һәм башка менюлардагы күрсәтмәләр киңәйтелде."
+    }
+  },
+  {
+    "commit": "6e45386b31d0713df38e4a447bd94c573042c973",
+    "date": "2025-08-16",
+    "ru": "Добавили настройку получения уведомлений и сохранили выбор пользователя в базе.",
+    "en": "Added a notification preference and stored each user’s choice in the database.",
+    "tt": "Хәбәрләр алу көйләве өстәлде, кулланучы сайлавы мәгълүмат базасында саклана.",
+    "details": {
+      "ru": "В настройках появилась кнопка управления уведомлениями. Выбор сохраняется в профиле и доступен фоновым задачам и рассылкам.",
+      "en": "Settings gained a notification toggle. The choice is saved in the profile and made available to background jobs and broadcasts.",
+      "tt": "Көйләүләрдә хәбәрләр алуны үзгәртү төймәсе барлыкка килде. Сайлау профильдә саклана һәм фон биремнәренә, хәбәр таратуларга бирелә."
+    }
+  },
+  {
+    "commit": "36791ebca2100cbdc14e7b5d5733729c6aaf11d8",
+    "date": "2025-08-16",
+    "ru": "Временно убрали отдельный сценарий расчёта намазов для женщин.",
+    "en": "Temporarily removed the separate women’s prayer calculation flow.",
+    "tt": "Хатын-кызлар өчен аерым намаз исәпләү тәртибе вакытлыча алынды.",
+    "details": {
+      "ru": "Из меню и обработчиков убрали отдельный калькулятор для женщин. Изменение было промежуточным, новый сценарий появился в версии 0.9.5.",
+      "en": "The separate women’s calculator was removed from menus and handlers. This was an intermediate change before the new flow in version 0.9.5.",
+      "tt": "Хатын-кызлар өчен аерым калькулятор менюдан һәм эшкәрткечләрдән алынды. Бу вакытлы үзгәреш булды, яңа тәртип 0.9.5 версиясендә чыкты."
+    }
+  },
+  {
+    "commit": "0e7ea5b9c805c7fdd451da409d86771958786ad6",
+    "date": "2025-08-16",
+    "ru": "Завершили переработку бота, обновив учёт постов, настройки и рассылки.",
+    "en": "Completed the bot refactor with updates to fasting tracking, settings, and broadcasts.",
+    "tt": "Ботны яңадан эшләү тәмамланды, ураза исәбе, көйләүләр һәм хәбәр тарату яңартылды.",
+    "details": {
+      "ru": "Собрали обновлённые шаги расчёта и учёта постов. Также согласовали меню настроек и работу рассылок с новой структурой приложения.",
+      "en": "Reassembled the updated fasting calculation and tracking flows. Settings and broadcasts were also aligned with the new application structure.",
+      "tt": "Уразаны исәпләү һәм теркәү адымнары яңартылды. Көйләүләр һәм хәбәр тарату кушымтаның яңа төзелешенә җайлаштырылды."
+    }
+  },
+  {
+    "commit": "d60b18e05358a9dca3e743e13abf8956a4a0e6c6",
+    "date": "2025-08-16",
+    "ru": "Переработали регистрацию и логику расчёта намазов и постов.",
+    "en": "Reworked registration and the prayer and fasting calculation logic.",
+    "tt": "Теркәлү һәм намаз белән уразаны исәпләү кагыйдәләре яңадан эшләнде.",
+    "details": {
+      "ru": "Связали новые поля регистрации с расчётами намазов и постов. Изменения затронули, какие данные бот собирает и передаёт калькуляторам.",
+      "en": "Connected new registration fields to the prayer and fasting calculations. The change affected which data the bot collects and passes to calculators.",
+      "tt": "Теркәлүнең яңа кырлары намаз һәм ураза исәпләре белән бәйләнде. Бот җыя һәм калькуляторларга тапшыра торган мәгълүмат үзгәрде."
+    }
+  },
+  {
+    "commit": "156a63559e455973c40cdd68c609142d17e1499b",
+    "date": "2025-08-16",
+    "ru": "Продолжили обновление базы данных и связанных разделов бота.",
+    "en": "Continued updating the database and the bot features that use it.",
+    "tt": "Мәгълүмат базасын һәм аңа бәйле бот бүлекләрен яңарту дәвам итте.",
+    "details": {
+      "ru": "Обновили схему SQLite и репозиторий пользователей. Начало работы, настройки и статистику адаптировали к обновлённой модели профиля.",
+      "en": "Updated the SQLite schema and user repository. Start, settings, and statistics flows were adapted to the revised profile model.",
+      "tt": "SQLite схемасы һәм кулланучылар репозиториесе яңартылды. Башлау, көйләүләр һәм статистика профильнең яңа моделенә җайлаштырылды."
+    }
+  },
+  {
+    "commit": "ea677e8daa0719bbc48ac9f120b02fec93efd27b",
+    "date": "2025-08-16",
+    "ru": "Начали повторную переработку структуры приложения и базы данных.",
+    "en": "Restarted the work on the application and database structure.",
+    "tt": "Кушымта һәм мәгълүмат базасы төзелешен яңадан эшләү башланды.",
+    "details": {
+      "ru": "Добавили скрипт миграции, расширили модель профиля и начали обновлять регистрацию. В боте появился отдельный раздел постов.",
+      "en": "Added a migration script, extended the profile model, and began revising registration. The bot gained a separate fasting section.",
+      "tt": "Миграция скрипты өстәлде, профиль моделе киңәйтелде һәм теркәлүне яңарту башланды. Ботта аерым ураза бүлеге барлыкка килде."
+    }
+  },
+  {
+    "commit": "d08a85fbb398eba63f2aa896960756c9e7eb03ce",
+    "date": "2025-08-15",
+    "ru": "Отменили первый набор правок миграции и расчётов хайда, нифаса и постов.",
+    "en": "Reverted the first migration changes covering menstruation, postpartum bleeding, and fasting.",
+    "tt": "Миграциягә, хәез, нифас һәм ураза исәбенә кертелгән беренче үзгәрешләр кире алынды.",
+    "details": {
+      "ru": "Временно вернули прежнюю схему и прежние сценарии расчёта. Доработку миграции продолжили отдельной серией изменений.",
+      "en": "Temporarily restored the earlier schema and calculation flows. Migration work continued in a separate series of changes.",
+      "tt": "Элекке схема һәм исәпләү тәртибе вакытлыча кайтарылды. Миграция өстендә эш аерым үзгәрешләр белән дәвам итте."
+    }
+  },
+  {
+    "commit": "7b372a9e7fd039b09916274edd662311fdf0737e",
+    "date": "2025-08-15",
+    "ru": "Внесли первый набор правок миграции и расчётов хайда, нифаса и постов.",
+    "en": "Introduced migration and calculation changes for menstruation, postpartum bleeding, and fasting.",
+    "tt": "Миграциягә, хәез, нифас һәм ураза исәбенә беренче үзгәрешләр кертелде.",
+    "details": {
+      "ru": "В первой версии обновления расширили данные профиля и начали применять их при расчёте исключаемых периодов и пропущенных постов.",
+      "en": "The initial update extended the user profile and began using those fields to calculate excluded periods and missed fasting days.",
+      "tt": "Беренче яңартуда профиль кырлары киңәйтелде һәм алар санакка керми торган чорларны, каза уразаларын исәпләгәндә кулланыла башлады."
+    }
+  },
+  {
+    "commit": "36af04bbbac6624e3b6bd6c605fc0c8f0bc0e7ff",
+    "date": "2025-08-14",
+    "ru": "Отменили первую попытку обновить структуру базы данных.",
+    "en": "Reverted the first attempt to migrate the database structure.",
+    "tt": "Мәгълүмат базасы төзелешен яңартуның беренче омтылышы кире алынды.",
+    "details": {
+      "ru": "Отменили правки первой миграции и вернули состояние приложения, которое было перед этой попыткой.",
+      "en": "Undid the first migration changes and restored the application to its prior state.",
+      "tt": "Беренче миграция үзгәрешләре кире алынды һәм кушымта элекке хәленә кайтарылды."
+    }
+  },
+  {
+    "commit": "c8f0f784c785747f9a7e06227f3f34e96b451563",
+    "date": "2025-08-14",
+    "ru": "Внесли первый набор изменений для миграции базы данных.",
+    "en": "Introduced the first set of database migration changes.",
+    "tt": "Мәгълүмат базасы миграциясенә беренче үзгәрешләр кертелде.",
+    "details": {
+      "ru": "Подготовили первую версию изменений в схеме и доступе к пользовательским данным. Связанные сценарии бота начали адаптировать к новой структуре.",
+      "en": "Prepared initial changes to the database schema and access to user data. Related bot flows began adapting to the new structure.",
+      "tt": "База схемасын һәм кулланучы мәгълүматына керүне үзгәртүнең беренче версиясе әзерләнде. Бәйле бот гамәлләре яңа төзелешкә җайлаштырыла башлады."
+    }
+  },
+  {
+    "commit": "9ddab56e78dd6ce81e3423ad2904c6e4d7c1570e",
+    "date": "2025-08-12",
+    "ru": "Собрали тексты, которые видит пользователь бота, в одном документе.",
+    "en": "Collected the bot’s user-facing texts in a single document.",
+    "tt": "Ботта кулланучыга күренә торган текстлар бер документка тупланды.",
+    "details": {
+      "ru": "Справочный документ объединил сообщения и подсказки из разных разделов бота, чтобы их можно было вычитать вместе.",
+      "en": "A reference document brought together messages and prompts from different bot sections for review in one place.",
+      "tt": "Белешмә документы ботның төрле бүлекләрендәге хәбәрләрне һәм киңәшләрне бергә туплады. Аларны бер урында тикшереп була."
+    }
+  },
+  {
+    "commit": "fd88d172d756cad744365c0abfa873e08d7d2624",
+    "date": "2025-08-09",
+    "ru": "Подготовили основные пользовательские сценарии бота к запуску.",
+    "en": "Prepared the bot’s main user flows for launch.",
+    "tt": "Ботның төп кулланучы гамәлләре җибәрүгә әзерләнде.",
+    "details": {
+      "ru": "Доработали пользовательский путь от расчёта до отметки восполненных намазов. Для этого обновили клавиатуры и обработчики учёта.",
+      "en": "Refined the user flow from calculation to marking prayers as made up. The tracking keyboards and handlers were updated for that flow.",
+      "tt": "Исәпләүдән алып каза намазын үтәлгән дип билгеләүгә кадәрге гамәлләр эшләнеп бетте. Исәп клавиатуралары һәм эшкәрткечләр яңартылды."
+    }
+  },
+  {
+    "commit": "5fa8a6a6853c51e0101a5e46c0e66382c10b1717",
+    "date": "2025-08-09",
+    "ru": "Добавили настройки пользователя и поправили расчёт намазов.",
+    "en": "Added user settings and corrected prayer calculation.",
+    "tt": "Кулланучы көйләүләре өстәлде, намаз исәпләү төзәтелде.",
+    "details": {
+      "ru": "Расширили меню настроек и личной статистики. Параллельно поправили обработку шагов калькулятора и отметку намазов.",
+      "en": "Expanded settings and personal statistics menus while fixing calculator steps and prayer tracking actions.",
+      "tt": "Көйләүләр һәм шәхси статистика менюлары киңәйтелде. Калькулятор адымнары һәм намазларны билгеләү гамәлләре төзәтелде."
+    }
+  },
+  {
+    "commit": "eac3c33ac2bb925f96424fa0e739e165907199dc",
+    "date": "2025-08-08",
+    "ru": "Собрали первую рабочую версию Telegram-бота.",
+    "en": "Built the first working version of the Telegram bot.",
+    "tt": "Telegram ботның беренче эшли торган версиясе әзерләнде.",
+    "details": {
+      "ru": "Привели к рабочему виду меню калькулятора и настройки, а также сохранение пользователей и счётчиков в SQLite.",
+      "en": "Made the calculator menu and settings usable and refined SQLite storage for users and counters.",
+      "tt": "Калькулятор менюсы, көйләүләр һәм кулланучылар белән санагычларны SQLite базасында саклау эшли башлады."
+    }
+  },
+  {
+    "commit": "1e738a0cf9f7b5ef2fbe5211907c1e08eb92740c",
+    "date": "2025-08-07",
+    "ru": "Создали проект Telegram-бота для учёта пропущенных намазов.",
+    "en": "Started the Telegram bot project for tracking missed prayers.",
+    "tt": "Каза намазларын исәпкә алу өчен Telegram бот проекты башланды.",
+    "details": {
+      "ru": "В репозиторий добавили основу приложения, подключение базы и первые команды Telegram-бота. Это стало отправной точкой для калькуляторов и учёта.",
+      "en": "The repository gained the application foundation, a database connection, and the first Telegram bot commands. These became the basis for calculation and tracking.",
+      "tt": "Репозиторийга кушымта нигезе, базага тоташу һәм Telegram ботның беренче боерыклары өстәлде. Алар калькулятор һәм исәп өчен нигез булды."
+    }
+  }
+]

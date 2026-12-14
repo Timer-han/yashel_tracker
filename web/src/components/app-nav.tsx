@@ -14,20 +14,21 @@ const LINKS = [
   { href: "/settings", key: "settings" },
 ] as const;
 
-export function AppNav() {
+export function AppNav({ initialRole = null }: { initialRole?: string | null }) {
   const t = useTranslations("nav");
   const tCommon = useTranslations("common");
   const pathname = usePathname();
   const router = useRouter();
   const state = useCurrentUser();
 
-  const role = state.status === "authenticated" ? state.user.role : null;
+  const role = state.status === "loading" ? initialRole : state.user?.role;
   const links = [
     ...LINKS,
     ...(role === "moderator" || role === "admin"
       ? [{ href: "/moderator", key: "moderator" } as const]
       : []),
     ...(role === "admin" ? [{ href: "/admin", key: "admin" } as const] : []),
+    { href: "/updates", key: "updates" } as const,
   ];
 
   return (
@@ -42,13 +43,14 @@ export function AppNav() {
             <Link
               key={href}
               href={href}
+              aria-current={active ? "page" : undefined}
               className={`rounded-md px-3 py-1.5 text-sm transition-all duration-200 ${
                 active
                   ? "bg-primary-900/60 text-primary-300"
                   : "text-muted hover:text-foreground hover:bg-surface-raised"
               }`}
             >
-              {t(key)}
+              {key === "updates" ? tCommon(key) : t(key)}
             </Link>
           );
         })}

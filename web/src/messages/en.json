@@ -1,6 +1,7 @@
 {
   "common": {
     "appName": "Yashel Tracker",
+    "updates": "Changelog",
     "tagline": "Calculate and make up missed prayers and fasts",
     "save": "Save",
     "saved": "Saved",

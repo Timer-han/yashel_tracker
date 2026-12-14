@@ -13,3 +13,4 @@
 - [prayers](prayers/README.md)
 - [settings](settings/README.md)
 - [statistics](statistics/README.md)
+- [updates](updates/README.md) — публичная история изменений с раскрываемыми описаниями.

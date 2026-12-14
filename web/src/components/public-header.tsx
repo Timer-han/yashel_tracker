@@ -15,6 +15,9 @@ export function PublicHeader() {
         {t("appName")}
       </Link>
       <div className="flex items-center gap-2">
+        <Link href="/updates" className="rounded-md px-2 py-1.5 text-sm text-muted hover:text-foreground">
+          {t("updates")}
+        </Link>
         <LanguageSwitcher />
         <ThemeToggle />
       </div>
