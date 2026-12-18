@@ -3,6 +3,7 @@ from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup
 from aiogram.filters import Command
 from datetime import datetime, date
 
+from ...utils.prayer_utils import prayer_progress_percent
 from ....core.services.prayer_service import PrayerService
 from ....core.services.user_service import UserService
 from ....core.services.calculation_service import CalculationService
@@ -30,7 +31,7 @@ async def _generate_statistics_text(user_id: int) -> tuple[str, InlineKeyboardMa
     fasting_remaining = max(0, fasting_missed - fasting_completed)
     
     # Если нет данных ни о намазах, ни о постах
-    if stats['total_missed'] == 0 and fasting_missed == 0:
+    if not stats['total_missed'] and not stats['total_completed'] and not fasting_missed:
         return (
             "📊 *Твоя статистика:*\n\n"
             "📭 Данных пока нет\n\n"
@@ -43,8 +44,8 @@ async def _generate_statistics_text(user_id: int) -> tuple[str, InlineKeyboardMa
     stats_text = "📊 *Твоя статистика*\n\n"
     
     # Намазы
-    if stats['total_missed'] > 0:
-        prayer_progress = (stats['total_completed'] / stats['total_missed']) * 100 if stats['total_missed'] > 0 else 0
+    if stats['total_missed'] or stats['total_completed']:
+        prayer_progress = prayer_progress_percent(stats['total_missed'], stats['total_remaining'])
         progress_bar = "▓" * int(prayer_progress / 10) + "░" * (10 - int(prayer_progress / 10))
         
         stats_text += (
@@ -66,7 +67,7 @@ async def _generate_statistics_text(user_id: int) -> tuple[str, InlineKeyboardMa
     
     # Общий прогресс и мотивация
     total_items = stats['total_missed'] + fasting_missed
-    total_completed = stats['total_completed'] + fasting_completed
+    total_completed = stats['total_missed'] - stats['total_remaining'] + fasting_completed
     
     if total_items > 0:
         overall_progress = (total_completed / total_items) * 100
@@ -118,7 +119,11 @@ async def show_prayer_history(callback: CallbackQuery):
             'remove': '➖', 
             'set': '📝',
             'reset': '🔄',
-            'add_missed': '⬆️'
+            'add_missed': '⬆️ Пропущено',
+            'update': '📝 Пропущено',
+            'undo_missed': '↶ Отмена пропуска',
+            'undo_completed': '↶ Отмена восполнения',
+            'reset_completed': '🔄 Восполнено'
         }.get(record.action, '•')
         
         history_text += (
@@ -144,9 +149,9 @@ async def show_detailed_breakdown(callback: CallbackQuery):
         regular_prayers = [p for p in prayers if not p.prayer_type.endswith('_safar')]
         if regular_prayers:
             for prayer in regular_prayers:
-                if prayer.total_missed > 0:
+                if prayer.total_missed or prayer.completed:
                     prayer_name = config.PRAYER_TYPES[prayer.prayer_type]
-                    progress = (prayer.completed / prayer.total_missed) * 100
+                    progress = prayer_progress_percent(prayer.total_missed, prayer.remaining)
                     breakdown_text += (
                         f"• {prayer_name}: {prayer.completed}/{prayer.total_missed} "
                         f"({progress:.0f}%)\n"
@@ -154,12 +159,12 @@ async def show_detailed_breakdown(callback: CallbackQuery):
         
         # Сафар намазы
         safar_prayers = [p for p in prayers if p.prayer_type.endswith('_safar')]
-        if safar_prayers and any(p.total_missed > 0 for p in safar_prayers):
+        if safar_prayers and any(p.total_missed or p.completed for p in safar_prayers):
             breakdown_text += "\n✈️ *Сафар намазы:*\n"
             for prayer in safar_prayers:
-                if prayer.total_missed > 0:
+                if prayer.total_missed or prayer.completed:
                     prayer_name = config.PRAYER_TYPES[prayer.prayer_type]
-                    progress = (prayer.completed / prayer.total_missed) * 100
+                    progress = prayer_progress_percent(prayer.total_missed, prayer.remaining)
                     breakdown_text += (
                         f"• {prayer_name}: {prayer.completed}/{prayer.total_missed} "
                         f"({progress:.0f}%)\n"

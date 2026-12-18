@@ -1,207 +1,149 @@
-import logging
+from secrets import token_hex
+
 from aiogram import Router, F
 from aiogram.types import Message, CallbackQuery
 from aiogram.fsm.context import FSMContext
 
 from ...keyboards.user.prayer_tracking import (
-    get_prayer_tracking_keyboard, 
     get_prayer_adjustment_keyboard,
     get_reset_confirmation_keyboard,
     get_prayer_category_keyboard,
-    get_compact_prayer_tracking_keyboard
+    get_compact_prayer_tracking_keyboard,
 )
+from ...utils.prayer_utils import prayer_progress_percent
 from ....core.services.prayer_service import PrayerService
+from ....core.database.models.prayer import Prayer
+from ....core.database.repositories.prayer_repository import PrayerTotalsChanged
 from ....core.config import config, escape_markdown
-from ....core.i18n import menu_variants
+from ....core.i18n import menu_variants, t
 from ...states.prayer_tracking import PrayerTrackingStates
 
-logger = logging.getLogger(__name__)
 router = Router()
 prayer_service = PrayerService()
 
+
+async def _language(user_id: int) -> str:
+    user = await prayer_service.user_repo.get_user_by_telegram_id(user_id)
+    return user.language_code if user else "ru"
+
+
+def _summary(prayer: Prayer, lang: str) -> str:
+    return t(
+        "prayers.summary", lang, name=t(f"prayers.{prayer.prayer_type}", lang),
+        remaining=prayer.remaining, completed=prayer.completed, total=prayer.total_missed,
+    )
+
+
 @router.message(F.text.in_(menu_variants("menu.mark_prayers")))
-async def show_prayer_tracking(message: Message):
-    """Показ интерфейса отслеживания намазов"""
+async def show_prayer_tracking(message: Message, state: FSMContext):
+    await state.clear()
+    lang = await _language(message.from_user.id)
     prayers = await prayer_service.get_user_prayers(message.from_user.id)
-    
     if not prayers:
-        await message.answer(
-            "Данные о намазах не введены 🥲\n"
-            "Сначала воспользуйся функцией '🔢 Расчет намазов'"
-        )
+        await message.answer(t("prayers.empty", lang))
         return
-    
-    # Фильтруем только те намазы, которые нужно восполнить
-    prayers_to_show = [p for p in prayers if p.remaining > 0]
-    
-    if not prayers_to_show:
-        await message.answer(
-            "🎉 Поздравляем\! Все твои намазы восполнены\!\n"
-            "Ты сделал огромный вклад в Ахират\. Пусть Всевышний примет и будет тобой доволен\!"
-        )
-        return
-    
-    await message.answer(
-        "➕ *Отметить восполненные намазы*\n\n"
-        "Выбери категорию намазов:",
-        reply_markup=get_prayer_category_keyboard(),
-        parse_mode="MarkdownV2"
+    text = t("prayers.choose", lang)
+    if all(p.remaining == 0 for p in prayers):
+        text = t("prayers.finished", lang) + "\n\n" + text
+    await message.answer(text, reply_markup=get_prayer_category_keyboard(lang))
+
+
+@router.callback_query(F.data.in_({"adjustment_done", "back_to_categories"}))
+async def back_to_categories(callback: CallbackQuery):
+    lang = await _language(callback.from_user.id)
+    await callback.answer()
+    await callback.message.edit_text(t("prayers.choose", lang), reply_markup=get_prayer_category_keyboard(lang))
+
+
+@router.callback_query(F.data.in_({"category_regular", "category_safar", "switch_to_regular", "switch_to_safar"}))
+async def show_category(callback: CallbackQuery):
+    category = callback.data.rsplit("_", 1)[1]
+    lang = await _language(callback.from_user.id)
+    prayers = await prayer_service.get_user_prayers(callback.from_user.id)
+    await callback.answer()
+    await callback.message.edit_text(
+        t(f"prayers.{category}", lang),
+        reply_markup=get_compact_prayer_tracking_keyboard(prayers, category, lang),
     )
 
-@router.callback_query(F.data.startswith("prayer_inc_"))
-async def increase_prayer(callback: CallbackQuery):
-    """Увеличение количества ОСТАВШИХСЯ намазов"""
-    prayer_type = callback.data.split("_")[2]
-    if len(callback.data.split("_")) > 3:
-        prayer_type += "_" + callback.data.split("_")[3]
-    
-    # Проверяем текущее состояние
-    prayer = await prayer_service.prayer_repo.get_prayer(callback.from_user.id, prayer_type)
-    
-    if not prayer:
-        await callback.answer("❌ Данные не найдены", show_alert=True)
-        return
-    
-    # Если восполненных <= 0, добавляем к пропущенным
-    if prayer.completed <= 0:
-        success = await prayer_service.increase_missed_prayers(
-            callback.from_user.id, prayer_type, 1
-        )
-        
-        if success:
-            updated_prayer = await prayer_service.prayer_repo.get_prayer(callback.from_user.id, prayer_type)
-            await send_action_message_and_update_menu(callback, prayer_type, "increase_missed", updated_prayer)
-        else:
-            await callback.answer("❌ Ошибка обновления", show_alert=True)
-    else:
-        # Уменьшаем восполненные (увеличиваем оставшиеся)
-        success = await prayer_service.update_prayer_count(
-            callback.from_user.id, prayer_type, -1
-        )
-        
-        if success:
-            updated_prayer = await prayer_service.prayer_repo.get_prayer(callback.from_user.id, prayer_type)
-            await send_action_message_and_update_menu(callback, prayer_type, "decrease_completed", updated_prayer)
-        else:
-            await callback.answer("❌ Ошибка обновления", show_alert=True)
 
-@router.callback_query(F.data.startswith("prayer_dec_"))
-async def decrease_prayer(callback: CallbackQuery):
-    """Уменьшение количества ОСТАВШИХСЯ намазов (увеличение восполненных)"""
-    prayer_type = callback.data.split("_")[2]
-    if len(callback.data.split("_")) > 3:
-        prayer_type += "_" + callback.data.split("_")[3]
-    
-    # Проверяем, есть ли что восполнять
-    prayer = await prayer_service.prayer_repo.get_prayer(callback.from_user.id, prayer_type)
-    if not prayer or prayer.remaining <= 0:
-        await callback.answer("❌ Нет намазов для восполнения", show_alert=True)
-        return
-    
-    success = await prayer_service.update_prayer_count(
-        callback.from_user.id, prayer_type, 1
-    )
-    
-    if success:
-        updated_prayer = await prayer_service.prayer_repo.get_prayer(callback.from_user.id, prayer_type)
-        await send_action_message_and_update_menu(callback, prayer_type, "increase_completed", updated_prayer)
+async def _show_counts(
+    callback: CallbackQuery, key: str, lang: str, *, detail: bool,
+    notice: str = "", mark_id: int | None = None,
+):
+    prayers = await prayer_service.get_user_prayers(callback.from_user.id)
+    prayer = next((p for p in prayers if p.prayer_type == key), Prayer(callback.from_user.id, key))
+    if detail:
+        keyboard = get_prayer_adjustment_keyboard(
+            key, prayer.remaining, lang, mark_id, can_edit=bool(prayer.total_missed or prayer.completed),
+        )
     else:
-        await callback.answer("❌ Ошибка обновления", show_alert=True)
-
-async def send_action_message_and_update_menu(callback_query, prayer_type: str, action_type: str, prayer_data):
-    """Отправка уведомления о действии и обновление компактного меню"""
-    prayer_name = config.PRAYER_TYPES[prayer_type]
-    
-    # Формируем текст уведомления в зависимости от действия
-    if action_type == "increase_completed":
-        action_text = "восполнен 1 намаз"
-        action_emoji = "✅"
-    elif action_type == "decrease_completed":
-        action_text = "убран 1 намаз из восполненных"
-        action_emoji = "➖"
-    elif action_type == "increase_missed":
-        action_text = "добавлен 1 пропущенный намаз"
-        action_emoji = "➕"
-    else:
-        action_text = "изменен"
-        action_emoji = "🔄"
-    
-    # Определяем progress bar
-    if prayer_data.total_missed > 0:
-        progress = (prayer_data.completed / prayer_data.total_missed) * 100
-        progress_bar = "▓" * int(progress / 10) + "░" * (10 - int(progress / 10))
-        progress_text = escape_markdown(f"\n📊 [{progress_bar}] {progress:.1f}%")
-    else:
-        progress_text = ""
-    
-    notification_text = (
-        f"{action_emoji} *{prayer_name}:* {action_text}\n\n"
-        f"📝 Всего: *{prayer_data.total_missed}* \n "
-        f"✅ Восполнено: *{prayer_data.completed}* \n "
-        f"⏳ Осталось: *{prayer_data.remaining}*"
-        f"{progress_text}"
-    )
-    
-    # Мотивационное сообщение
-    if prayer_data.remaining == 0:
-        notification_text += f"\n\n🎉 *Машаа Ллах\!* Все {prayer_name} восполнены\!"
-    
-    # 1. Редактируем текущее сообщение в уведомление
-    await callback_query.message.edit_text(notification_text, parse_mode="MarkdownV2")
-    
-    # 2. Определяем категорию и отправляем новое меню
-    prayers = await prayer_service.get_user_prayers(callback_query.from_user.id)
-    
-    # Определяем категорию по типу намаза
-    if prayer_type.endswith('_safar'):
-        category = "safar"
-        category_name = "✈️ *Сафар намазы*"
-    else:
-        category = "regular"
-        category_name = "🕌 *Обычные намазы*"
-    
-    await callback_query.message.answer(
-        f"{category_name}\n\n"
-        "➖ \- восполнить намаз \(уменьшить оставшиеся\)\n"
-        "➕ \- добавить пропущенный \(увеличить оставшиеся\)",
-        reply_markup=get_compact_prayer_tracking_keyboard(prayers, category),
-        parse_mode="MarkdownV2"
-    )
+        category = "safar" if key.endswith("_safar") else "regular"
+        keyboard = get_compact_prayer_tracking_keyboard(prayers, category, lang, (key, mark_id) if mark_id else None)
+    await callback.answer()
+    text = _summary(prayer, lang)
+    if notice:
+        text = f"{notice}\n\n{text}"
+    await callback.message.edit_text(text, reply_markup=keyboard)
 
 
 @router.callback_query(F.data.startswith("prayer_info_"))
 async def show_prayer_info(callback: CallbackQuery):
-    """Показ детальной информации о намазе"""
-    # Парсим prayer_type с учетом сафар намазов
-    parts = callback.data.split("_")
-    if len(parts) == 4 and parts[3] == "safar":  # prayer_info_zuhr_safar
-        prayer_type = f"{parts[2]}_{parts[3]}"
-    else:  # prayer_info_fajr
-        prayer_type = parts[2]
-    
-    prayer = await prayer_service.prayer_repo.get_prayer(callback.from_user.id, prayer_type)
-    
-    if not prayer:
-        await callback.answer("❌ Данные не найдены", show_alert=True)
+    key = callback.data.removeprefix("prayer_info_")
+    if key not in config.PRAYER_TYPES:
+        await callback.answer()
         return
-    
-    prayer_name = config.PRAYER_TYPES[prayer_type]
-    info_text = (
-        f"🕌 *{prayer_name}*\n\n"
-        f"📝 Всего пропущено: {prayer.total_missed}\n"
-        f"✅ Восполнено: {prayer.completed}\n"
-        f"⏳ Осталось: {prayer.remaining}\n\n"
+    await _show_counts(callback, key, await _language(callback.from_user.id), detail=True)
+
+
+@router.callback_query(F.data.startswith(("prayer_inc_", "prayer_dec_", "prayer_adjust:")))
+@router.callback_query(F.data.regexp(r"^fast_adjust_(?:fajr|zuhr|asr|maghrib|isha|witr)(?:_safar)?_-?(?:1|5|10)$"))
+async def mark_prayer(callback: CallbackQuery):
+    data = callback.data
+    lang = await _language(callback.from_user.id)
+    detail = data.startswith(("prayer_adjust:", "fast_adjust_"))
+    if data.startswith("prayer_adjust:"):
+        parts = data.split(":")
+        if len(parts) != 4:
+            await callback.answer()
+            return
+        _, key, action, amount = parts
+    elif detail:
+        # Existing Telegram messages use signed changes to the remaining balance.
+        key, signed = data.removeprefix("fast_adjust_").rsplit("_", 1)
+        action = "complete" if signed.startswith("-") else "miss"
+        amount = signed.lstrip("-")
+    else:
+        key = data.split("_", 2)[2]
+        action = "miss" if data.startswith("prayer_inc_") else "complete"
+        amount = "1"
+
+    if key not in config.PRAYER_TYPES or action not in ("complete", "miss") or amount not in ("1", "5", "10"):
+        await callback.answer(t("prayers.unavailable", lang), show_alert=True)
+        return
+    apply = prayer_service.increase_missed_prayers if action == "miss" else prayer_service.update_prayer_count
+    mark_id = await apply(callback.from_user.id, key, int(amount))
+    if not mark_id:
+        await callback.answer(t("prayers.unavailable", lang), show_alert=True)
+        return
+    await _show_counts(
+        callback, key, lang, detail=detail, mark_id=mark_id,
+        notice=t(f"prayers.marked_{action}", lang, count=amount),
     )
-    
-    if prayer.total_missed > 0:
-        progress = (prayer.completed / prayer.total_missed) * 100
-        info_text += escape_markdown(f"📈 Прогресс: {progress:.1f}%")
-    
-    await callback.message.answer(
-        info_text,
-        reply_markup=get_prayer_adjustment_keyboard(prayer_type, prayer.remaining),
-        parse_mode="MarkdownV2"
-    )
+
+
+@router.callback_query(F.data.startswith("prayer_undo:"))
+async def undo_mark(callback: CallbackQuery):
+    lang = await _language(callback.from_user.id)
+    parts = callback.data.split(":")
+    if (
+        len(parts) != 3 or parts[1] not in config.PRAYER_TYPES or not parts[2].isdecimal()
+        or not await prayer_service.undo_mark(callback.from_user.id, parts[1], int(parts[2]))
+    ):
+        await callback.answer(t("prayers.unavailable", lang), show_alert=True)
+        return
+    await _show_counts(callback, parts[1], lang, detail=False, notice=t("prayers.undone", lang))
+
 
 @router.callback_query(F.data == "show_stats")
 async def show_stats_from_tracking(callback: CallbackQuery):
@@ -216,46 +158,52 @@ async def show_stats_from_tracking(callback: CallbackQuery):
     )
     
     if stats['total_completed'] > 0 and stats['total_missed'] > 0:
-        progress = (stats['total_completed'] / stats['total_missed']) * 100
+        progress = prayer_progress_percent(stats['total_missed'], stats['total_remaining'])
         stats_text += escape_markdown(f"📈 Прогресс: {progress:.1f}%")
     
     await callback.answer()
     await callback.message.answer(stats_text, parse_mode="MarkdownV2")
 
 @router.callback_query(F.data == "reset_prayers")
-async def confirm_reset_prayers(callback: CallbackQuery):
-    """Подтверждение сброса всех намазов"""
+async def confirm_reset_prayers(callback: CallbackQuery, state: FSMContext):
+    lang = await _language(callback.from_user.id)
+    prayers = await prayer_service.get_user_prayers(callback.from_user.id)
+    if not prayers:
+        await callback.answer(t("prayers.empty", lang), show_alert=True)
+        return
+    token = token_hex(8)
+    counts = {p.prayer_type: (p.total_missed, p.completed) for p in prayers}
+    await state.set_data({"reset_token": token, "counts": counts})
+    await state.set_state(PrayerTrackingStates.confirmation_reset)
+    await callback.answer()
     await callback.message.answer(
-        "🔄 *Полный сброс данных*\n"
-        "⚠️ *ВНИМАНИЕ\!* Это действие:\n"
-        "• Удалит всю статистику намазов\n"
-        "• Сбросит настройки профиля\n"
-        "• Потребует повторной регистрации\n\n"
-        "Это действие *НЕОБРАТИМО*\!\n"
-        "Ты действительно хочешь продолжить\?",
-        reply_markup=get_reset_confirmation_keyboard(),
-        parse_mode="MarkdownV2"
+        t("prayers.clear_warning", lang, missed=sum(p.total_missed for p in prayers),
+          completed=sum(p.completed for p in prayers)),
+        reply_markup=get_reset_confirmation_keyboard(token, lang),
     )
 
-@router.callback_query(F.data == "confirm_reset")
-async def reset_prayers_confirmed(callback: CallbackQuery):
-    """Подтвержденный сброс намазов"""
-    success = await prayer_service.reset_user_prayers(callback.from_user.id)
-    
-    if success:
-        await callback.message.edit_text(
-            "✅ Статистика успешно сброшена\.\n\n"
-            "Воспользуйся функцией '🔢 Расчет намазов' для настройки новых данных\.",
-            parse_mode='MarkdownV2'
-        )
-    else:
-        await callback.message.edit_text("❌ Ошибка при сбросе данных.")
 
-@router.callback_query(F.data == "cancel_reset")
-async def cancel_reset_prayers(callback: CallbackQuery):
-    """Отмена сброса намазов"""
-    await callback.message.edit_text("❌ Сброс отменен.")
+@router.callback_query(F.data.in_({"confirm_reset", "cancel_reset"}))
+@router.callback_query(F.data.startswith(("confirm_reset:", "cancel_reset:")))
+async def resolve_prayer_reset(callback: CallbackQuery, state: FSMContext):
+    lang = await _language(callback.from_user.id)
+    action, _, token = callback.data.partition(":")
+    draft = await state.get_data()
+    if (await state.get_state() != PrayerTrackingStates.confirmation_reset.state
+            or not token or token != draft.get("reset_token")):
+        await callback.answer(t("prayers.stale_reset", lang), show_alert=True)
+        return
+    result = "prayers.clear_cancelled"
+    if action == "confirm_reset":
+        try:
+            await prayer_service.reset_user_prayers(callback.from_user.id, expected_counts=draft["counts"])
+            result = "prayers.cleared"
+        except PrayerTotalsChanged:
+            result = "prayers.stale_reset"
+    await state.clear()
     await callback.answer()
+    await callback.message.edit_text(t(result, lang))
+
 
 @router.callback_query(F.data == "safar_divider")
 async def safar_divider_handler(callback: CallbackQuery):
@@ -263,265 +211,44 @@ async def safar_divider_handler(callback: CallbackQuery):
     await callback.answer("✈️ Это сафар намазы - сокращенные намазы для путешествий", show_alert=True)
 
 
-@router.callback_query(F.data.startswith("fast_adjust_"))
-async def fast_adjust_prayer(callback: CallbackQuery):
-    """Быстрое изменение количества намазов"""
-    parts = callback.data.split("_")
-
-    logger.critical(callback.data)
-    
-    # Обрабатываем как сафар, так и обычные намазы
-    if len(parts) == 4:  # fast_adjust_fajr_10
-        prayer_type = parts[2]
-        amount = int(parts[3])
-    elif len(parts) == 5:  # fast_adjust_zuhr_safar_10
-        prayer_type = f"{parts[2]}_{parts[3]}"  # zuhr_safar
-        amount = int(parts[4])
-    else:
-        await callback.answer("❌ Ошибка данных", show_alert=True)
-        return
-    
-    logger.critical(prayer_type)
-    
-    prayer = await prayer_service.prayer_repo.get_prayer(callback.from_user.id, prayer_type)
-    if not prayer:
-        await callback.answer("❌ Данные не найдены", show_alert=True)
-        return
-    
-    success = False
-    action_type = ""
-    
-    if amount > 0:
-        # Увеличиваем оставшиеся (либо уменьшаем восполненные, либо добавляем к пропущенным)
-        if prayer.completed >= amount:
-            # Уменьшаем восполненные
-            success = await prayer_service.update_prayer_count(
-                callback.from_user.id, prayer_type, -amount
-            )
-            action_type = "decrease_completed"
-        else:
-            # Добавляем к пропущенным
-            success = await prayer_service.increase_missed_prayers(
-                callback.from_user.id, prayer_type, amount
-            )
-            action_type = "increase_missed"
-    else:
-        # Уменьшаем оставшиеся (увеличиваем восполненные)
-        if prayer.remaining >= abs(amount):
-            success = await prayer_service.update_prayer_count(
-                callback.from_user.id, prayer_type, abs(amount)
-            )
-            action_type = "increase_completed"
-        else:
-            await callback.answer(f"❌ Недостаточно намазов для восполнения (доступно: {prayer.remaining})", show_alert=True)
-            return
-    
-    if success:
-        updated_prayer = await prayer_service.prayer_repo.get_prayer(callback.from_user.id, prayer_type)
-        
-        # Показываем результат изменения
-        prayer_name = config.PRAYER_TYPES[prayer_type]
-        
-        if amount > 0:
-            if action_type == "decrease_completed":
-                action_text = f"убрано {amount} из восполненных"
-                action_emoji = "➖"
-            else:
-                action_text = f"добавлено {amount} пропущенных"
-                action_emoji = "➕"
-        else:
-            action_text = f"восполнено {abs(amount)} намазов"
-            action_emoji = "✅"
-        
-        result_text = (
-            f"{action_emoji} *{prayer_name}:* {action_text}\n\n"
-            f"📝 Всего пропущено: *{updated_prayer.total_missed}*\n"
-            f"✅ Восполнено: *{updated_prayer.completed}*\n"
-            f"⏳ Осталось: *{updated_prayer.remaining}*"
-        )
-        
-        # Обновляем клавиатуру с новыми данными
-        await callback.message.edit_text(
-            result_text,
-            reply_markup=get_prayer_adjustment_keyboard(prayer_type, updated_prayer.remaining),
-            parse_mode="MarkdownV2"
-        )
-        
-        await callback.answer()
-    else:
-        await callback.answer("❌ Ошибка обновления", show_alert=True)
-
-
-@router.callback_query(F.data == "adjustment_done")
-async def finish_adjustment(callback: CallbackQuery):
-    """Завершение точной настройки намаза"""
-    await callback.message.edit_text(
-        "➕ *Отметить восполненные намазы*\n\n"
-        "Выбери категорию намазов:",
-        reply_markup=get_prayer_category_keyboard(),
-        parse_mode="MarkdownV2"
-    )
-
-@router.callback_query(F.data == "category_regular")
-async def show_regular_prayers(callback: CallbackQuery):
-    """Показ обычных намазов"""
-    prayers = await prayer_service.get_user_prayers(callback.from_user.id)
-    regular_order = ['fajr', 'zuhr', 'asr', 'maghrib', 'isha', 'witr']
-    
-    # Проверяем, есть ли обычные намазы для восполнения
-    has_regular = any(p for p in prayers if p.prayer_type in regular_order and p.remaining > 0)
-    
-    if not has_regular:
-        await callback.message.edit_text(
-            "✅ Все обычные намазы восполнены!\n\n"
-            "Выбери другую категорию:",
-            reply_markup=get_prayer_category_keyboard()
-        )
-        return
-    
-    await callback.message.edit_text(
-        "🕌 *Обычные намазы*\n\n"
-        "➖ \- восполнить намаз \(уменьшить оставшиеся\)\n"
-        "➕ \- добавить пропущенный \(увеличить оставшиеся\)",
-        reply_markup=get_compact_prayer_tracking_keyboard(prayers, "regular"),
-        parse_mode="MarkdownV2"
-    )
-
-@router.callback_query(F.data == "category_safar")
-async def show_safar_prayers(callback: CallbackQuery):
-    """Показ сафар намазов"""
-    prayers = await prayer_service.get_user_prayers(callback.from_user.id)
-    safar_order = ['zuhr_safar', 'asr_safar', 'isha_safar']
-    
-    # Проверяем, есть ли сафар намазы для восполнения
-    has_safar = any(p for p in prayers if p.prayer_type in safar_order and p.remaining > 0)
-    
-    if not has_safar:
-        await callback.message.edit_text(
-            "✅ Все сафар намазы восполнены!\n\nВыбери другую категорию:",
-            reply_markup=get_prayer_category_keyboard()
-        )
-        return
-    
-    await callback.message.edit_text(
-        "✈️ *Сафар намазы*\n\n"
-        "➖ \- восполнить намаз \(уменьшить оставшиеся\)\n"
-        "➕ \- добавить пропущенный \(увеличить оставшиеся\)",
-        reply_markup=get_compact_prayer_tracking_keyboard(prayers, "safar"),
-        parse_mode="MarkdownV2"
-    )
-
-@router.callback_query(F.data == "switch_to_safar")
-async def switch_to_safar(callback: CallbackQuery):
-    """Переключение на сафар намазы"""
-    await show_safar_prayers(callback)
-
-@router.callback_query(F.data == "switch_to_regular")
-async def switch_to_regular(callback: CallbackQuery):
-    """Переключение на обычные намазы"""
-    await show_regular_prayers(callback)
-    
 @router.callback_query(F.data.startswith("manual_input_"))
 async def start_manual_input(callback: CallbackQuery, state: FSMContext):
-    """Начало ручного ввода количества"""
-    prayer_type = callback.data.split("_", 2)[2]  # manual_input_fajr -> fajr
-    prayer_name = config.PRAYER_TYPES[prayer_type]
-    
-    await state.update_data(editing_prayer_type=prayer_type)
-    
-    await callback.message.edit_text(
-        f"✏️ **Ручной ввод - {prayer_name}**\n\n"
-        f"Введи новое количество восполненных намазов:\n\n"
-        f"Например: 25",
-        parse_mode="MarkdownV2"
-    )
-    
+    key = callback.data.removeprefix("manual_input_")
+    lang = await _language(callback.from_user.id)
+    prayer = await prayer_service.prayer_repo.get_prayer(callback.from_user.id, key)
+    if key not in config.PRAYER_TYPES or not prayer:
+        await callback.answer(t("prayers.unavailable", lang), show_alert=True)
+        return
+    await state.set_data({"editing_prayer_type": key, "total": prayer.total_missed, "completed": prayer.completed})
     await state.set_state(PrayerTrackingStates.manual_input)
+    await callback.answer()
+    await callback.message.edit_text(_summary(prayer, lang) + "\n\n" + t("prayers.enter_completed", lang))
+
 
 @router.message(PrayerTrackingStates.manual_input)
 async def process_manual_input(message: Message, state: FSMContext):
-    """Обработка ручного ввода количества"""
     data = await state.get_data()
-    prayer_type = data['editing_prayer_type']
-    
-    new_count, error = validate_number_input(message.text, min_val=0, integer_only=True)
-    if error:
-        await message.answer(error, parse_mode="MarkdownV2")
-        return
-    
-    # Получаем текущие данные намаза
-    prayer = await prayer_service.prayer_repo.get_prayer(message.from_user.id, prayer_type)
-    if not prayer:
-        await message.answer("❌ Данные о намазе не найдены", parse_mode="MarkdownV2")
-        await state.clear()
-        return
-    
-    # Проверяем, что новое количество не превышает общее количество пропущенных
-    if new_count > prayer.total_missed:
-        await message.answer(
-            f"❌ Нельзя восполнить больше намазов чем было пропущено\.\n"
-            f"Всего пропущено: {prayer.total_missed}\n"
-            f"Введите число от 0 до {prayer.total_missed}",
-            parse_mode="MarkdownV2"
-        )
-        return
-    
-    # Вычисляем разницу и обновляем
-    difference = new_count - prayer.completed
-    
-    if difference != 0:
-        # Обновляем количество напрямую через репозиторий
-        success = await prayer_service.prayer_repo.create_or_update_prayer(
-            message.from_user.id, prayer_type, prayer.total_missed, new_count
-        )
-        
-        if success:
-            updated_prayer = await prayer_service.prayer_repo.get_prayer(message.from_user.id, prayer_type)
-            prayer_name = config.PRAYER_TYPES[prayer_type]
-            
-            result_text = (
-                f"✅ **{prayer_name}**\n\n"
-                f"📝 Всего пропущено: *{updated_prayer.total_missed}*\n"
-                f"✅ Восполнено: *{updated_prayer.completed}*\n"
-                f"⏳ Осталось: *{updated_prayer.remaining}*"
-            )
-            
-            await message.answer(
-                result_text,
-                reply_markup=get_prayer_adjustment_keyboard(prayer_type, updated_prayer.remaining),
-                parse_mode="MarkdownV2"
-            )
-        else:
-            await message.answer("❌ Ошибка при обновлении данных", parse_mode="MarkdownV2")
-    else:
-        await message.answer("Количество не изменилось", parse_mode="MarkdownV2")
-    
-    await state.clear()
-
-def validate_number_input(text: str, min_val: float = None, max_val: float = None, integer_only: bool = False) -> tuple[float, str]:
-    """Валидация числового ввода"""
+    key = data["editing_prayer_type"]
+    lang = await _language(message.from_user.id)
     try:
-        if integer_only:
-            value = int(text)
-        else:
-            value = float(text)
+        new_count = int(message.text or "")
     except ValueError:
-        return None, "❌ Введи корректное число\."
-    
-    if min_val is not None and value < min_val:
-        return None, f"❌ Значение должно быть не менее {min_val}\."
-    
-    if max_val is not None and value > max_val:
-        return None, f"❌ Значение должно быть не более {max_val}\."
-    
-    return value, ""
-
-@router.callback_query(F.data == "back_to_categories")
-async def back_to_categories(callback: CallbackQuery):
-    """Возврат к выбору категорий"""
-    await callback.message.edit_text(
-        "➕ *Отметить восполненные намазы*\n\n"
-        "Выбери категорию намазов:",
-        reply_markup=get_prayer_category_keyboard(),
-        parse_mode="MarkdownV2"
-    )
+        new_count = -1
+    if not 0 <= new_count <= data["total"]:
+        await message.answer(t("prayers.invalid", lang, total=data["total"]))
+        return
+    change = new_count - data["completed"]
+    if change:
+        changed = await prayer_service.update_prayer_count(
+            message.from_user.id, key, change, expected_counts=(data["total"], data["completed"]),
+        )
+        if not changed:
+            await state.clear()
+            await message.answer(t("prayers.unavailable", lang))
+            return
+    await state.clear()
+    prayer = await prayer_service.prayer_repo.get_prayer(message.from_user.id, key)
+    if prayer:
+        await message.answer(
+            _summary(prayer, lang), reply_markup=get_prayer_adjustment_keyboard(key, prayer.remaining, lang),
+        )

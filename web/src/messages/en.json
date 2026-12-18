@@ -95,10 +95,22 @@
     "remaining": "Remaining",
     "remainingAfterSave": "Remaining after saving",
     "safarUnchanged": "Travel prayer records will stay as they are.",
-    "addOne": "+1",
-    "removeOne": "-1",
-    "resetButton": "Reset everything",
-    "resetConfirm": "Really reset all prayer tracking? This cannot be undone.",
+    "complete": "Make up",
+    "miss": "Missed",
+    "completePrayer": "Make up one prayer · {name}",
+    "addMissedPrayer": "Add one missed prayer · {name}",
+    "editPrayer": "Edit missed total · {name}",
+    "editTotal": "Total missed to date",
+    "markedComplete": "{name} · Made up +1",
+    "markedMissed": "{name} · Missed +1",
+    "undo": "Undo",
+    "safar": "Travel prayers",
+    "progressChoice": "You’ve made up {count}. What should happen to these marks?",
+    "keepProgress": "Keep marks",
+    "clearProgress": "Reset the made-up count",
+    "saveAndClear": "Reset and save",
+    "resetButton": "Reset prayers",
+    "resetConfirm": "Reset all regular and travel prayer counts? Missed {missed}, made up {completed}. Your history, profile and fasts will be kept. This cannot be undone.",
     "noData": "No data yet — run the calculation above.",
     "names": {
       "fajr": "Fajr",
@@ -115,7 +127,10 @@
       "generic": "Could not run the calculation. Check the dates and try again.",
       "save": "Could not save the calculation. Try again.",
       "dateOrder": "The date you started praying must be on or after the date you reached maturity.",
-      "totalsChanged": "The missed counts have changed. Review the updated calculation."
+      "load": "Unable to load prayers.",
+      "mark": "Couldn’t confirm the action. Check your counts.",
+      "staleMark": "Counts have changed. Action not applied.",
+      "totalsChanged": "Counts have changed. Review the updated calculation."
     }
   },
   "fasting": {

@@ -1,6 +1,7 @@
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from ....core.config import config
+from ....core.i18n import t
 
 def get_male_calculation_method_keyboard() -> InlineKeyboardMarkup:
     """Клавиатура методов расчета для мужчин"""
@@ -148,15 +149,21 @@ def get_nifas_duration_keyboard() -> InlineKeyboardMarkup:
     builder.adjust(3, 3, 1)
     return builder.as_markup()
 
-def get_calculation_confirmation_keyboard(draft_id: str) -> InlineKeyboardMarkup:
-    """Клавиатура подтверждения расчетов"""
+def get_calculation_confirmation_keyboard(
+    draft_id: str, lang: str, *, has_progress: bool = False, confirm_reset: bool = False,
+) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    
-    builder.add(InlineKeyboardButton(text="✅ Сохранить расчёт", callback_data=f"prayer_calc_save:{draft_id}"))
-    builder.add(InlineKeyboardButton(text="❌ Отмена", callback_data=f"prayer_calc_cancel:{draft_id}"))
-    
-    builder.adjust(2)
+    if confirm_reset:
+        builder.button(text=t("prayers.reset_save", lang), callback_data=f"prayer_calc_confirm_reset:{draft_id}")
+    else:
+        label = "prayers.keep" if has_progress else "prayers.save"
+        builder.button(text=t(label, lang), callback_data=f"prayer_calc_save:{draft_id}")
+    builder.button(text=t("prayers.cancel", lang), callback_data=f"prayer_calc_cancel:{draft_id}")
+    if has_progress:
+        builder.button(text=t("prayers.reset", lang), callback_data=f"prayer_calc_reset:{draft_id}")
+    builder.adjust(2, 1)
     return builder.as_markup()
+
 
 def get_continue_or_finish_keyboard(continue_callback: str, finish_callback: str) -> InlineKeyboardMarkup:
     """Клавиатура продолжить/завершить (для циклов)"""

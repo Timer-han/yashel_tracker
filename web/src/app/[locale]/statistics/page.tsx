@@ -45,10 +45,8 @@ export default function StatisticsPage() {
     URL.revokeObjectURL(url);
   }
 
-  const prayerPercent = stats
-    ? stats.total_completed + stats.total_remaining > 0
-      ? Math.round((stats.total_completed / (stats.total_completed + stats.total_remaining)) * 100)
-      : 0
+  const prayerPercent = stats && stats.total_missed > 0
+    ? Math.round(((stats.total_missed - stats.total_remaining) / stats.total_missed) * 100)
     : 0;
 
   const fastingPercent =

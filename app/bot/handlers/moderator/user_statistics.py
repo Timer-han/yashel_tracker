@@ -1,6 +1,7 @@
 from aiogram import Router, F
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
+from ...utils.prayer_utils import prayer_progress_percent
 from ....core.services.statistics_service import STATISTICS_PRESETS, StatisticsService
 from ...filters.role_filter import moderator_filter
 from ....core.config import escape_markdown
@@ -61,7 +62,7 @@ async def show_global_statistics(message: Message):
         stats_text += f"⏳ Осталось: *{total_remaining:,}*\n\n"
         
         if total_missed > 0:
-            progress = (total_completed / total_missed) * 100
+            progress = prayer_progress_percent(total_missed, total_remaining)
             stats_text += f"📈 Общий прогресс: *{progress:.1f}%*\n\n"
         
         stats_text += "*По типам намазов:*\n"

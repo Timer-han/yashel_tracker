@@ -17,6 +17,7 @@ from ..schemas.prayer import (
     PrayerCountsResponse,
     PrayerHistoryItem,
     PrayerItem,
+    PrayerResetRequest,
     PrayerSetRequest,
     PrayerUpdateRequest,
 )
@@ -69,6 +70,7 @@ async def set_prayers(payload: PrayerSetRequest, user: User = Depends(get_curren
     try:
         await _prayer_service.set_user_prayers(
             user.telegram_id, payload.prayers, expected_totals=payload.expected_totals,
+            reset_completed_from=payload.reset_completed_from,
         )
     except PrayerTotalsChanged as error:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="prayer_totals_changed") from error
@@ -97,6 +99,7 @@ async def update_specific_prayers(payload: PrayerSetRequest, user: User = Depend
     try:
         await _prayer_service.update_specific_prayers(
             user.telegram_id, payload.prayers, expected_totals=payload.expected_totals,
+            reset_completed_from=payload.reset_completed_from,
         )
     except PrayerTotalsChanged as error:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="prayer_totals_changed") from error
@@ -104,8 +107,11 @@ async def update_specific_prayers(payload: PrayerSetRequest, user: User = Depend
 
 
 @router.delete("")
-async def reset_prayers(user: User = Depends(get_current_user)):
-    await _prayer_service.reset_user_prayers(user.telegram_id)
+async def reset_prayers(payload: PrayerResetRequest, user: User = Depends(get_current_user)):
+    try:
+        await _prayer_service.reset_user_prayers(user.telegram_id, expected_counts=payload.expected_counts)
+    except PrayerTotalsChanged as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="prayer_totals_changed") from error
     return {"ok": True}
 
 
@@ -128,12 +134,24 @@ async def get_prayer_history(limit: int = 50, user: User = Depends(get_current_u
 @router.patch("/{prayer_type}")
 async def update_prayer_count(prayer_type: str, payload: PrayerUpdateRequest, user: User = Depends(get_current_user)):
     _require_known_prayer_type(prayer_type)
-    await _prayer_service.update_prayer_count(user.telegram_id, prayer_type, payload.change)
-    return {"ok": True}
+    mark_id = await _prayer_service.update_prayer_count(user.telegram_id, prayer_type, payload.change)
+    if mark_id is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="mark_unavailable")
+    return {"ok": True, "mark_id": mark_id}
 
 
 @router.post("/{prayer_type}/missed")
 async def increase_missed_prayers(prayer_type: str, payload: MissedIncreaseRequest, user: User = Depends(get_current_user)):
     _require_known_prayer_type(prayer_type)
-    await _prayer_service.increase_missed_prayers(user.telegram_id, prayer_type, payload.amount)
+    mark_id = await _prayer_service.increase_missed_prayers(user.telegram_id, prayer_type, payload.amount)
+    if mark_id is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="mark_unavailable")
+    return {"ok": True, "mark_id": mark_id}
+
+
+@router.post("/{prayer_type}/undo/{mark_id}")
+async def undo_mark(prayer_type: str, mark_id: int, user: User = Depends(get_current_user)):
+    _require_known_prayer_type(prayer_type)
+    if not await _prayer_service.undo_mark(user.telegram_id, prayer_type, mark_id):
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="mark_unavailable")
     return {"ok": True}

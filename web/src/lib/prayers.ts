@@ -49,10 +49,19 @@ export function calculateFemaleComplex(payload: {
   });
 }
 
-export function setPrayers(prayers: Record<string, number>, expectedTotals: Record<string, number>) {
-  return apiFetch<{ ok: boolean }>("/prayers/set", {
-    method: "POST",
-    body: JSON.stringify({ prayers, expected_totals: expectedTotals }),
+export function savePrayerTotals(
+  prayers: Record<string, number>,
+  expectedTotals: Record<string, number>,
+  individual: boolean,
+  resetCompletedFrom?: Record<string, number>,
+) {
+  return apiFetch<{ ok: boolean }>(individual ? "/prayers" : "/prayers/set", {
+    method: individual ? "PUT" : "POST",
+    body: JSON.stringify({
+      prayers,
+      expected_totals: expectedTotals,
+      reset_completed_from: resetCompletedFrom,
+    }),
   });
 }
 
@@ -60,15 +69,24 @@ export function fetchPrayers() {
   return apiFetch<PrayerItem[]>("/prayers");
 }
 
-export function updatePrayerCount(prayerType: string, change: number) {
-  return apiFetch<{ ok: boolean }>(`/prayers/${prayerType}`, {
-    method: "PATCH",
-    body: JSON.stringify({ change }),
+export function markPrayer(prayerType: PrayerType, action: "complete" | "miss") {
+  const missed = action === "miss";
+  return apiFetch<{ ok: boolean; mark_id: number }>(`/prayers/${prayerType}${missed ? "/missed" : ""}`, {
+    method: missed ? "POST" : "PATCH",
+    body: JSON.stringify(missed ? { amount: 1 } : { change: 1 }),
   });
 }
 
-export function resetPrayers() {
-  return apiFetch<{ ok: boolean }>("/prayers", { method: "DELETE" });
+export function undoPrayerMark(prayerType: PrayerType, markId: number) {
+  return apiFetch<{ ok: boolean }>(`/prayers/${prayerType}/undo/${markId}`, { method: "POST" });
+}
+
+export function resetPrayers(prayers: PrayerItem[]) {
+  const counts = Object.fromEntries(prayers.map((p) => [p.prayer_type, [p.total_missed, p.completed]]));
+  return apiFetch<{ ok: boolean }>("/prayers", {
+    method: "DELETE",
+    body: JSON.stringify({ expected_counts: counts }),
+  });
 }
 
 export function fetchPrayerHistory() {

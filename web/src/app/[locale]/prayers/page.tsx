@@ -1,18 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import { useTranslations } from "next-intl";
-
 import { AccountLoadError } from "@/components/account-load-error";
 import { AppNav } from "@/components/app-nav";
-import { PrayerCalculator } from "@/components/prayer-calculator";
-import { PrayerTrackingGrid } from "@/components/prayer-tracking-grid";
+import { PrayerSection } from "@/components/prayer-section";
 import { useProfile } from "@/lib/use-profile";
 
 export default function PrayersPage() {
-  const t = useTranslations("prayers");
   const state = useProfile();
-  const [refreshKey, setRefreshKey] = useState(0);
 
   if (state.status === "error") return <AccountLoadError />;
 
@@ -23,13 +17,8 @@ export default function PrayersPage() {
   return (
     <>
       <AppNav />
-      <main className="mx-auto max-w-2xl space-y-6 px-6 py-12">
-        <h1 className="text-2xl font-semibold text-foreground">{t("title")}</h1>
-        <PrayerCalculator
-          gender={state.profile.gender}
-          onSaved={() => setRefreshKey((key) => key + 1)}
-        />
-        <PrayerTrackingGrid refreshKey={refreshKey} />
+      <main className="mx-auto max-w-2xl px-3 py-3 max-[350px]:px-1.5 sm:px-6 sm:py-6">
+        <PrayerSection gender={state.profile.gender} standalone />
       </main>
     </>
   );

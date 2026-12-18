@@ -3,111 +3,158 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { ApiRequestError } from "@/lib/api-client";
 import {
-  fetchPrayers,
+  PRAYER_TYPES,
+  markPrayer,
   resetPrayers,
-  updatePrayerCount,
+  undoPrayerMark,
   type PrayerItem,
+  type PrayerType,
 } from "@/lib/prayers";
 
-export function PrayerTrackingGrid({ refreshKey }: { refreshKey: number }) {
-  const t = useTranslations("prayers");
-  const [prayers, setPrayers] = useState<PrayerItem[] | null>(null);
-  const [pending, setPending] = useState<string | null>(null);
+import styles from "./prayer-tracking-grid.module.css";
 
-  async function reload() {
-    setPrayers(await fetchPrayers());
-  }
+type Props = {
+  prayers: PrayerItem[];
+  reload: () => Promise<void>;
+  onEdit: (type: PrayerType) => void;
+  pending: boolean;
+  setPending: (value: boolean) => void;
+};
+
+type Mark = { id: number; type: PrayerType; action: "complete" | "miss" };
+const regular = PRAYER_TYPES.filter((type) => !type.endsWith("_safar"));
+const safar = PRAYER_TYPES.filter((type) => type.endsWith("_safar"));
+
+export function PrayerTrackingGrid({ prayers, reload, onEdit, pending, setPending }: Props) {
+  const t = useTranslations("prayers");
+  const [last, setLast] = useState<Mark | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const byType = new Map(prayers.map((p) => [p.prayer_type, p]));
 
   useEffect(() => {
-    let ignore = false;
-    fetchPrayers().then((data) => {
-      if (!ignore) setPrayers(data);
-    });
-    return () => {
-      ignore = true;
-    };
-  }, [refreshKey]);
+    if (!last && !error) return;
+    const timer = setTimeout(() => {
+      setLast(null);
+      setError(null);
+    }, 10000);
+    return () => clearTimeout(timer);
+  }, [last, error]);
 
-  async function changeBy(prayerType: string, delta: number) {
-    setPending(prayerType);
+  async function change(action: () => Promise<Mark | null>) {
+    setPending(true);
+    setError(null);
+    setLast(null);
     try {
-      await updatePrayerCount(prayerType, delta);
-      await reload();
+      setLast(await action());
+    } catch (error) {
+      setError(error instanceof ApiRequestError && error.status === 409
+        ? t("errors.staleMark") : t("errors.mark"));
     } finally {
-      setPending(null);
+      await reload();
     }
   }
 
-  async function handleReset() {
-    if (!window.confirm(t("resetConfirm"))) return;
-    await resetPrayers();
-    await reload();
+  function mark(type: PrayerType, action: Mark["action"]) {
+    return change(async () => {
+      const { mark_id } = await markPrayer(type, action);
+      return { id: mark_id, type, action };
+    });
   }
 
-  if (prayers === null) {
-    return null;
-  }
-
-  if (prayers.length === 0) {
+  function row(type: PrayerType) {
+    const name = t(`names.${type}`);
+    const { completed, total_missed, remaining } = byType.get(type) ?? {
+      completed: 0, total_missed: 0, remaining: 0,
+    };
     return (
-      <Card>
-        <p className="text-sm text-muted">{t("noData")}</p>
-      </Card>
+      <li key={type} className={styles.row} aria-label={name}>
+        <button
+          type="button"
+          className={styles.edit}
+          aria-label={t("editPrayer", { name })}
+          onClick={() => onEdit(type)}
+          disabled={pending}
+        >
+          <span className={styles.name}>
+            {name}
+            <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <path d="m15 5 4 4M4 20l5-1L21 7a3 3 0 0 0-4-4L5 15z" />
+            </svg>
+          </span>
+          <span>{t("completed")} <b>{completed}</b></span>
+          <span>{t("totalMissed")} <b>{total_missed}</b></span>
+        </button>
+        <div className={styles.remaining} aria-live="polite" aria-atomic="true">
+          {t("remaining")}
+          <strong>{remaining}</strong>
+        </div>
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className={styles.complete}
+            disabled={pending || remaining === 0}
+            onClick={() => mark(type, "complete")}
+            aria-label={t("completePrayer", { name })}
+          >
+            <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.4">
+              <path d="m5 12 4.5 4.5L19 7" />
+            </svg>
+            {t("complete")}
+          </button>
+          <button
+            type="button"
+            className={styles.miss}
+            disabled={pending}
+            onClick={() => mark(type, "miss")}
+            aria-label={t("addMissedPrayer", { name })}
+          >
+            <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2.2">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            {t("miss")}
+          </button>
+        </div>
+      </li>
     );
   }
 
   return (
-    <Card>
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-medium text-foreground">{t("trackingTitle")}</h2>
-        <button
-          onClick={handleReset}
-          className="text-xs text-muted hover:text-red-400 cursor-pointer"
-        >
-          {t("resetButton")}
-        </button>
-      </div>
-
-      <div className="mt-4 space-y-2">
-        {prayers
-          .filter((p) => p.total_missed > 0)
-          .map((prayer) => (
-            <div
-              key={prayer.prayer_type}
-              className="flex items-center justify-between rounded-lg border border-border bg-surface-raised px-4 py-2.5"
-            >
-              <div>
-                <p className="text-sm font-medium text-foreground">
-                  {t(`names.${prayer.prayer_type}`)}
-                </p>
-                <p className="text-xs text-muted">
-                  {t("totalMissed")}: {prayer.total_missed} · {t("completed")}: {prayer.completed} ·{" "}
-                  {t("remaining")}: {prayer.remaining}
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  variant="secondary"
-                  className="px-3 py-1.5"
-                  disabled={pending === prayer.prayer_type || prayer.completed === 0}
-                  onClick={() => changeBy(prayer.prayer_type, -1)}
-                >
-                  {t("removeOne")}
-                </Button>
-                <Button
-                  className="px-3 py-1.5"
-                  disabled={pending === prayer.prayer_type || prayer.remaining === 0}
-                  onClick={() => changeBy(prayer.prayer_type, 1)}
-                >
-                  {t("addOne")}
-                </Button>
-              </div>
-            </div>
-          ))}
-      </div>
-    </Card>
+    <div className={styles.tracker} aria-busy={pending}>
+      <ul className={styles.list}>{regular.map(row)}</ul>
+      <details className="mt-1">
+        <summary className="cursor-pointer py-3 text-sm font-medium">{t("safar")}</summary>
+        <ul className={styles.list}>{safar.map(row)}</ul>
+      </details>
+      <button
+        disabled={pending}
+        className="min-h-11 cursor-pointer text-xs text-muted hover:underline"
+        onClick={() => {
+          if (window.confirm(t("resetConfirm", {
+            missed: prayers.reduce((sum, p) => sum + p.total_missed, 0),
+            completed: prayers.reduce((sum, p) => sum + p.completed, 0),
+          }))) {
+            void change(async () => { await resetPrayers(prayers); return null; });
+          }
+        }}
+      >
+        {t("resetButton")}
+      </button>
+      {error && <p role="alert" className={styles.notice}>{error}</p>}
+      {last && (
+        <div className={styles.notice} role="status">
+          <span>{t(last.action === "complete" ? "markedComplete" : "markedMissed", { name: t(`names.${last.type}`) })}</span>
+          <button
+            type="button"
+            disabled={pending}
+            className="min-h-11 cursor-pointer px-2 font-medium underline underline-offset-4"
+            onClick={() => change(async () => { await undoPrayerMark(last.type, last.id); return null; })}
+          >
+            {t("undo")}
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

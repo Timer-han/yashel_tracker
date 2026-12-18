@@ -2,6 +2,10 @@ from datetime import datetime
 from typing import Optional
 from .base import BaseModel
 
+# Сайт должен передавать каждое целое значение обратно без потери точности.
+MAX_PRAYER_COUNT = 2**53 - 1
+
+
 class Prayer(BaseModel):
     """Модель счетчика намазов пользователя"""
     

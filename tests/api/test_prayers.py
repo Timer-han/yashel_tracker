@@ -214,10 +214,47 @@ async def test_reset_prayers_clears_counts(authed_client):
     client, _ = authed_client
     client.post("/api/prayers/set", json={"prayers": {"isha": 20}})
 
-    response = client.delete("/api/prayers")
+    assert client.delete("/api/prayers").status_code == 422
+    response = client.request("DELETE", "/api/prayers", json={"expected_counts": {"isha": [20, 0]}})
 
     assert response.status_code == 200
     assert client.get("/api/prayers").json() == []
+    assert client.get("/api/prayers/history").json()[0]["action"] == "reset"
+
+
+async def test_reset_refuses_stale_snapshot_and_rolls_back_on_history_error(authed_client, monkeypatch):
+    client, _ = authed_client
+    client.put("/api/prayers", json={"prayers": {"fajr": 2}})
+    client.patch("/api/prayers/fajr", json={"change": 1})
+    client.post("/api/prayers/isha_safar/missed", json={"amount": 1})
+    original = client.get("/api/prayers").json()
+    history = client.get("/api/prayers/history").json()
+
+    def reset(counts):
+        return client.request("DELETE", "/api/prayers", json={"expected_counts": counts})
+
+    assert reset({"fajr": [2, 1]}).status_code == 409
+    assert reset({"fajr": [2, 0], "isha_safar": [1, 0]}).status_code == 409
+
+    async def fail_insert(connection, record):
+        raise OperationalError("reset history error")
+
+    monkeypatch.setattr(PrayerHistoryRepository, "insert_history_record", staticmethod(fail_insert))
+    with pytest.raises(OperationalError, match="reset history error"):
+        reset({"fajr": [2, 1], "isha_safar": [1, 0]})
+    assert client.get("/api/prayers").json() == original
+    assert client.get("/api/prayers/history").json() == history
+
+
+async def test_surplus_completion_does_not_offset_other_debts(authed_client):
+    client, _ = authed_client
+    client.put("/api/prayers", json={"prayers": {"fajr": 10, "isha": 4}})
+    client.patch("/api/prayers/fajr", json={"change": 10})
+    client.put("/api/prayers", json={"prayers": {"fajr": 1}})
+    stats = client.get("/api/statistics/me").json()
+    assert (stats["total_missed"], stats["total_completed"], stats["total_remaining"]) == (5, 10, 4)
+    totals = await PrayerService().prayer_repo.get_statistics()
+    assert {p["prayer_type"]: p["total_remaining"] for p in totals["prayer_statistics"]} == {"fajr": 0, "isha": 4}
 
 
 async def test_prayer_history_records_actions(authed_client):
@@ -240,3 +277,61 @@ async def test_prayers_require_authentication(temp_db, monkeypatch):
     response = client.get("/api/prayers")
 
     assert response.status_code == 401
+
+
+@pytest.mark.parametrize(("method", "path"), [("post", "/api/prayers/set"), ("put", "/api/prayers")])
+async def test_reset_is_explicit_scoped_and_requires_current_preview(authed_client, method, path):
+    client, _ = authed_client
+    client.post("/api/prayers/set", json={"prayers": {"fajr": 10, "zuhr": 8, "zuhr_safar": 7}})
+    for prayer_type in ("fajr", "zuhr_safar"):
+        client.patch(f"/api/prayers/{prayer_type}", json={"change": 3})
+    save = getattr(client, method)
+    payload = {"prayers": {"zuhr": 15, "fajr": 10}, "reset_completed_from": {"fajr": 3, "zuhr": 0}}
+    assert save(path, json=payload).status_code == 422
+    payload["expected_totals"] = {"fajr": 10, "zuhr": 8}
+    assert save(path, json={**payload, "reset_completed_from": {"fajr": 3}}).status_code == 422
+    client.patch("/api/prayers/fajr", json={"change": 1})
+    old_history = client.get("/api/prayers/history").json()
+    assert save(path, json=payload).status_code == 409
+    assert client.get("/api/prayers/history").json() == old_history
+    payload["reset_completed_from"]["fajr"] = 4
+    assert save(path, json=payload).status_code == 200
+    by_type = {p["prayer_type"]: p for p in client.get("/api/prayers").json()}
+    assert by_type["fajr"]["completed"] == 0 and by_type["fajr"]["remaining"] == 10
+    assert by_type["zuhr"]["total_missed"] == 15
+    assert by_type["zuhr_safar"]["completed"] == 3
+    history = client.get("/api/prayers/history").json()
+    assert all(entry in history for entry in old_history)
+    assert any(h["action"] == "reset_completed" and h["previous_value"] == 4 and h["new_value"] == 0 for h in history)
+
+
+async def test_undo_only_reverts_the_specific_current_mark_once(authed_client):
+    client, user_id = authed_client
+    assert client.patch("/api/prayers/fajr", json={"change": 1}).status_code == 409
+    assert client.get("/api/prayers").json() == []
+    mark = client.post("/api/prayers/fajr/missed", json={"amount": 1}).json()["mark_id"]
+    done = client.patch("/api/prayers/fajr", json={"change": 1}).json()["mark_id"]
+    assert client.patch("/api/prayers/fajr", json={"change": 1}).status_code == 409
+    assert not await PrayerService().undo_mark(user_id + 1, "fajr", done)
+    assert client.post(f"/api/prayers/fajr/undo/{mark}").status_code == 409
+    assert client.post(f"/api/prayers/zuhr/undo/{done}").status_code == 409
+    assert client.post(f"/api/prayers/fajr/undo/{done}").status_code == 200
+    assert client.post(f"/api/prayers/fajr/undo/{done}").status_code == 409
+    assert client.get("/api/prayers").json()[0]["remaining"] == 1
+
+    client.patch("/api/prayers/fajr", json={"change": 1})
+    missed = client.post("/api/prayers/fajr/missed", json={"amount": 1}).json()["mark_id"]
+    assert client.get("/api/prayers").json()[0]["completed"] == 1
+    assert client.post(f"/api/prayers/fajr/undo/{missed}").status_code == 200
+    assert client.get("/api/prayers").json() == [
+        {"prayer_type": "fajr", "total_missed": 1, "completed": 1, "remaining": 0}
+    ]
+
+
+async def test_large_counts_are_rejected_without_replacing_or_rounding_progress(authed_client):
+    client, _ = authed_client
+    limit = 2**53 - 1
+    assert client.put("/api/prayers", json={"prayers": {"fajr": limit}}).status_code == 200
+    assert client.put("/api/prayers", json={"prayers": {"fajr": 10**30}}).status_code == 422
+    assert client.post("/api/prayers/fajr/missed", json={"amount": 1}).status_code == 409
+    assert client.get("/api/prayers").json()[0]["total_missed"] == limit

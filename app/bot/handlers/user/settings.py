@@ -10,6 +10,7 @@ from ...keyboards.user.settings import (
     get_notifications_confirmation_keyboard
 )
 from ...keyboards.user.registration import get_gender_keyboard, get_gender_inline_keyboard
+from ...utils.prayer_utils import prayer_progress_percent
 from ....core.config import escape_markdown
 from ....core.services.user_service import UserService
 from ....core.services.prayer_service import PrayerService
@@ -250,13 +251,13 @@ async def export_data(callback: CallbackQuery):
     )
     
     if stats['total_missed'] > 0:
-        progress = (stats['total_completed'] / stats['total_missed']) * 100
+        progress = prayer_progress_percent(stats['total_missed'], stats['total_remaining'])
         export_text += escape_markdown(f"• Прогресс восполнения: {progress:.1f}%\n")
     
     export_text += "\n*📋 Детали по намазам:*\n"
     for prayer_name, data in stats['prayers'].items():
-        if data['total'] > 0:
-            prayer_progress = (data['completed'] / data['total']) * 100 if data['total'] > 0 else 0
+        if data['total'] or data['completed']:
+            prayer_progress = prayer_progress_percent(data['total'], data['remaining'])
             export_text += escape_markdown(f"• {prayer_name}: {data['completed']}/{data['total']} ({prayer_progress:.1f}%)\n")
     
     # Статистика постов

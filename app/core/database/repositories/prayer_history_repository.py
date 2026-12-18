@@ -18,8 +18,8 @@ class PrayerHistoryRepository:
             await connection.close()
     
     @staticmethod
-    async def insert_history_record(connection: Connection, history: PrayerHistory) -> None:
-        await connection.execute("""
+    async def insert_history_record(connection: Connection, history: PrayerHistory) -> int:
+        cursor = await connection.execute("""
             INSERT INTO prayer_history (
                 user_id, prayer_type, action, amount,
                 previous_value, new_value, comment
@@ -29,6 +29,7 @@ class PrayerHistoryRepository:
             history.amount, history.previous_value, history.new_value,
             history.comment
         ))
+        return cursor.lastrowid
 
     async def get_user_history(self, user_id: int, limit: int = 50) -> List[PrayerHistory]:
         """Получение истории пользователя"""
@@ -37,7 +38,7 @@ class PrayerHistoryRepository:
             cursor = await connection.execute("""
                 SELECT * FROM prayer_history 
                 WHERE user_id = ? 
-                ORDER BY created_at DESC 
+                ORDER BY created_at DESC, id DESC
                 LIMIT ?
             """, (user_id, limit))
             rows = await cursor.fetchall()

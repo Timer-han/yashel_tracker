@@ -2,6 +2,12 @@ from typing import Dict, List
 from ...core.config import config, escape_markdown
 from ...core.database.models.prayer import Prayer
 
+
+def prayer_progress_percent(total: int, remaining: int) -> float:
+    """Лишние восполнения одного вида не закрывают долг другого вида."""
+    return (total - remaining) * 100 / total if total else 0.0
+
+
 def format_prayer_statistics(prayers: List[Prayer]) -> str:
     """Форматирование статистики намазов для отображения"""
     if not prayers:
@@ -18,7 +24,7 @@ def format_prayer_statistics(prayers: List[Prayer]) -> str:
     )
     
     if total_completed > 0 and total_missed > 0:
-        progress = (total_completed / total_missed) * 100
+        progress = prayer_progress_percent(total_missed, total_remaining)
         stats_text += f"📈 Прогресс: {progress:.1f}%\n\n"
     
     stats_text += "*Детализация по намазам:*\n"

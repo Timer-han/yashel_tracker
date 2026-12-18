@@ -1,9 +1,7 @@
 from typing import List, Dict
 from ..database.repositories.prayer_repository import PrayerRepository
-from ..database.repositories.prayer_history_repository import PrayerHistoryRepository
 from ..database.repositories.user_repository import UserRepository
 from ..database.models.prayer import Prayer
-from ..database.models.prayer_history import PrayerHistory
 from ..config import config
 
 class PrayerService:
@@ -11,13 +9,13 @@ class PrayerService:
     
     def __init__(self):
         self.prayer_repo = PrayerRepository()
-        self.history_repo = PrayerHistoryRepository()
         self.user_repo = UserRepository()
     
     async def set_user_prayers(
-        self, telegram_id: int, prayers_data: Dict[str, int], *, expected_totals: Dict[str, int] | None = None,
+        self, telegram_id: int, prayers_data: Dict[str, int], *,
+        expected_totals: Dict[str, int] | None = None, reset_completed_from: Dict[str, int] | None = None,
     ) -> bool:
-        """Сохраняет результат расчёта и сохраняет отметки о восполнении."""
+        """Обновляет расчёт, по умолчанию сохраняя восполненные намазы."""
         # Старый калькулятор отправляет все девять типов, подставляя нули для сафар.
         # Явные изменения отдельных типов, включая ноль, принимает индивидуальный ввод.
         safar_types = {key for key in config.PRAYER_TYPES if key.endswith("_safar")}
@@ -25,33 +23,26 @@ class PrayerService:
             prayers_data = {key: count for key, count in prayers_data.items() if key not in safar_types}
             if expected_totals is not None:
                 expected_totals = {key: count for key, count in expected_totals.items() if key not in safar_types}
-        return await self._replace_missed_totals(telegram_id, prayers_data, "set", expected_totals)
+            if reset_completed_from is not None:
+                reset_completed_from = {key: count for key, count in reset_completed_from.items() if key not in safar_types}
+        return await self._replace_missed_totals(telegram_id, prayers_data, "set", expected_totals, reset_completed_from)
 
-    async def update_prayer_count(self, telegram_id: int, prayer_type: str, change: int) -> bool:
-        return await self.prayer_repo.change_prayer_count(telegram_id, prayer_type, change)
+    async def update_prayer_count(
+        self, telegram_id: int, prayer_type: str, change: int, *, expected_counts: tuple[int, int] | None = None,
+    ) -> int | None:
+        return await self.prayer_repo.change_prayer_count(telegram_id, prayer_type, change, expected_counts=expected_counts)
+
+    async def undo_mark(self, telegram_id: int, prayer_type: str, history_id: int) -> bool:
+        return await self.prayer_repo.undo_mark(telegram_id, prayer_type, history_id)
 
     async def get_user_prayers(self, telegram_id: int) -> List[Prayer]:
         """Получение намазов пользователя"""
         return await self.prayer_repo.get_user_prayers(telegram_id)
     
-    async def reset_user_prayers(self, telegram_id: int) -> bool:
-        """Сброс всех намазов пользователя"""
-        await self.prayer_repo.reset_user_prayers(telegram_id)
-        
-        # Добавляем в историю
-        await self.history_repo.add_history_record(
-            PrayerHistory(
-                user_id=telegram_id,
-                prayer_type='all',
-                action='reset',
-                amount=0,
-                previous_value=0,
-                new_value=0,
-                comment='Полный сброс статистики'
-            )
-        )
-        
-        return True
+    async def reset_user_prayers(
+        self, telegram_id: int, *, expected_counts: dict[str, tuple[int, int]] | None = None,
+    ) -> bool:
+        return await self.prayer_repo.reset_user_prayers(telegram_id, expected_counts=expected_counts)
     
     async def get_user_statistics(self, telegram_id: int) -> Dict:
         """Получение статистики пользователя"""
@@ -77,14 +68,15 @@ class PrayerService:
             'prayers': prayer_details
         }
     
-    async def increase_missed_prayers(self, telegram_id: int, prayer_type: str, amount: int = 1) -> bool:
+    async def increase_missed_prayers(self, telegram_id: int, prayer_type: str, amount: int = 1) -> int | None:
         return await self.prayer_repo.change_prayer_count(telegram_id, prayer_type, amount, missed=True)
 
     async def update_specific_prayers(
-        self, telegram_id: int, prayers_data: Dict[str, int], *, expected_totals: Dict[str, int] | None = None,
+        self, telegram_id: int, prayers_data: Dict[str, int], *,
+        expected_totals: Dict[str, int] | None = None, reset_completed_from: Dict[str, int] | None = None,
     ) -> bool:
         """Обновляет долг только по указанным типам намазов."""
-        return await self._replace_missed_totals(telegram_id, prayers_data, "update", expected_totals)
+        return await self._replace_missed_totals(telegram_id, prayers_data, "update", expected_totals, reset_completed_from)
 
     async def _replace_missed_totals(
         self,
@@ -92,11 +84,12 @@ class PrayerService:
         prayers_data: Dict[str, int],
         action: str,
         expected_totals: Dict[str, int] | None,
+        reset_completed_from: Dict[str, int] | None,
     ) -> bool:
         if not await self.user_repo.get_user_by_telegram_id(telegram_id):
             return False
         totals = {key: count for key, count in prayers_data.items() if key in config.PRAYER_TYPES}
         await self.prayer_repo.replace_missed_totals(
-            telegram_id, totals, action=action, expected_totals=expected_totals,
+            telegram_id, totals, action=action, expected_totals=expected_totals, reset_completed_from=reset_completed_from,
         )
         return True

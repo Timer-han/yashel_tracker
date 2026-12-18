@@ -3,7 +3,10 @@ from typing import Annotated, Dict, List, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
+from ...core.database.models.prayer import MAX_PRAYER_COUNT
+
 NonNegativeInt = Annotated[int, Field(ge=0)]
+PrayerCount = Annotated[int, Field(ge=0, le=MAX_PRAYER_COUNT)]
 
 
 class PrayerCalcPeriod(BaseModel):
@@ -57,14 +60,23 @@ class PrayerItem(BaseModel):
 
 
 class PrayerSetRequest(BaseModel):
-    prayers: Dict[str, NonNegativeInt]
+    prayers: Dict[str, PrayerCount]
     expected_totals: Optional[Dict[str, NonNegativeInt]] = None
+    reset_completed_from: Optional[Dict[str, NonNegativeInt]] = None
 
     @model_validator(mode="after")
     def validate_expected_types(self):
         if self.expected_totals is not None and self.expected_totals.keys() != self.prayers.keys():
             raise ValueError("expected_totals must match the provided prayer types")
+        if self.reset_completed_from is not None and (
+            self.expected_totals is None or self.reset_completed_from.keys() != self.prayers.keys()
+        ):
+            raise ValueError("reset_completed_from requires both counters for every prayer")
         return self
+
+
+class PrayerResetRequest(BaseModel):
+    expected_counts: Dict[str, tuple[NonNegativeInt, NonNegativeInt]]
 
 
 class PrayerUpdateRequest(BaseModel):
@@ -72,7 +84,7 @@ class PrayerUpdateRequest(BaseModel):
 
 
 class MissedIncreaseRequest(BaseModel):
-    amount: Annotated[int, Field(gt=0)] = 1
+    amount: Annotated[int, Field(gt=0, le=MAX_PRAYER_COUNT)] = 1
 
 
 class PrayerHistoryItem(BaseModel):

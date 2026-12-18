@@ -1,0 +1,156 @@
+.tracker {
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+
+.list {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding-inline: clamp(8px, 2.6cqi, 20px);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 21%) auto;
+  align-items: center;
+  gap: 4px;
+  padding-block: 7px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.row button:enabled {
+  cursor: pointer;
+}
+
+.edit, .remaining {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.edit {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+.edit b {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--foreground);
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.name svg { color: var(--muted); }
+.edit:hover .name { text-decoration: underline; }
+
+.remaining {
+  text-align: center;
+  line-height: 1.25;
+}
+
+.remaining strong {
+  display: block;
+  margin-top: 2px;
+  color: var(--foreground);
+  font-size: clamp(21px, 6.3cqi, 28px);
+  font-weight: 600;
+  letter-spacing: -.035em;
+}
+
+.actions {
+  display: flex;
+  gap: 6px;
+}
+
+.actions button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  min-width: 52px;
+  letter-spacing: -.02em;
+  border-radius: 10px;
+  padding: 4px 6px;
+  font-size: 12px;
+  font-weight: 500;
+  transition: filter .15s;
+}
+
+.complete {
+  background: var(--primary-600);
+  color: white;
+}
+
+.complete:disabled {
+  background: var(--surface-raised);
+  color: var(--muted);
+}
+
+.miss {
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--foreground);
+}
+
+.actions button:enabled:hover { filter: brightness(1.15); }
+.actions button:enabled:active { filter: brightness(.86); }
+
+.notice {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  width: min(420px, 94vw);
+  border-radius: 12px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 14px;
+  box-shadow: 0 3px 18px #0002;
+}
+
+@container (max-width: 380px) {
+  .row { padding-block: 6px; }
+  .edit, .remaining, .actions button { font-size: 11px; }
+  .actions button { padding-inline: 4px; }
+  .actions { gap: 4px; }
+}
+
+@container (max-width: 315px) {
+  .row { grid-template-columns: minmax(0, 1fr) 19% auto; gap: 3px; }
+  .list { padding-inline: 5px; }
+  .actions button { min-width: 44px; padding-inline: 3px; }
+  .remaining strong { font-size: 18px; }
+  .name { font-size: 14px; gap: 3px; }
+  .edit { letter-spacing: -.025em; }
+  .edit b { letter-spacing: -.04em; }
+  .actions button { letter-spacing: -.04em; }
+  .actions { gap: 3px; }
+}
+
+@container (min-width: 490px) {
+  .actions button { flex-direction: row; padding-inline: 14px; gap: 6px; font-size: 14px; }
+  .row { padding-block: 12px; }
+  .list { padding-inline: 16px; }
+}

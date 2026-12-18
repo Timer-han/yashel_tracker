@@ -19,12 +19,13 @@ from ...keyboards.user.prayer_calc import (
     get_calculation_confirmation_keyboard,
     get_individual_prayer_input_keyboard
 )
+from ....core.database.models.prayer import MAX_PRAYER_COUNT
 from ....core.database.repositories.prayer_repository import PrayerTotalsChanged
 from ....core.services.calculation_service import CalculationService
 from ....core.services.prayer_service import PrayerService
 from ....core.services.user_service import UserService
 from ....core.config import config, escape_markdown
-from ....core.i18n import menu_variants
+from ....core.i18n import menu_variants, t
 from ...states.prayer_calculation import PrayerCalculationStates
 from ...utils.date_utils import parse_date, format_date
 
@@ -44,32 +45,40 @@ async def prepare_calculation_preview(
     changed: bool = False,
 ) -> tuple[str, InlineKeyboardMarkup]:
     current = {p.prayer_type: p for p in await prayer_service.get_user_prayers(telegram_id)}
+    lang = (await user_service.get_or_create_user(telegram_id)).language_code
     previous = {}
+    progress = {}
     lines = []
     for prayer_type, new_total in totals.items():
         prayer = current.get(prayer_type)
         old_total = prayer.total_missed if prayer else 0
         completed = prayer.completed if prayer else 0
         previous[prayer_type] = old_total
-        lines.append(
-            f"{config.PRAYER_TYPES[prayer_type]}: пропущено {old_total} → {new_total}, "
-            f"восполнено {completed}, останется {max(0, new_total - completed)}"
-        )
+        progress[prayer_type] = completed
+        lines.append(t(
+            "prayers.preview", lang, name=t(f"prayers.{prayer_type}", lang), previous=old_total,
+            total=new_total, completed=completed, remaining=max(0, new_total - completed),
+        ))
 
     draft_id = token_hex(8)
     await state.set_data({
         "draft_id": draft_id,
         "totals": totals,
         "expected_totals": previous,
+        "progress": progress,
+        "lang": lang,
         "heading": heading,
         "individual": individual,
     })
     await state.set_state(PrayerCalculationStates.calculation_confirmation)
-    intro = "Количество пропущенных изменилось. Проверь обновлённый расчёт.\n\n" if changed else ""
+    intro = t("prayers.changed", lang) + "\n\n" if changed else ""
     text = f"{intro}{heading}\n\n" + "\n".join(lines)
     if not individual:
-        text += "\n\nСафар-намазы сохранятся как есть."
-    return text, get_calculation_confirmation_keyboard(draft_id)
+        text += "\n\n" + t("prayers.safar_unchanged", lang)
+    count = sum(progress.values())
+    if count:
+        text += "\n\n" + t("prayers.choice", lang, count=count)
+    return text, get_calculation_confirmation_keyboard(draft_id, lang, has_progress=count > 0)
 
 
 async def show_regular_calculation(
@@ -81,7 +90,9 @@ async def show_regular_calculation(
     await message.answer(text, reply_markup=keyboard)
 
 
-@router.callback_query(F.data.startswith(("prayer_calc_save:", "prayer_calc_cancel:")))
+@router.callback_query(F.data.startswith((
+    "prayer_calc_save:", "prayer_calc_cancel:", "prayer_calc_reset:", "prayer_calc_confirm_reset:",
+)))
 async def confirm_calculation(callback: CallbackQuery, state: FSMContext):
     action, draft_id = callback.data.split(":", 1)
     draft = await state.get_data()
@@ -92,15 +103,40 @@ async def confirm_calculation(callback: CallbackQuery, state: FSMContext):
         await callback.answer("Этот расчёт больше не активен.", show_alert=True)
         return
 
+    lang = draft["lang"]
     if action == "prayer_calc_cancel":
         await state.clear()
         await callback.answer()
-        await callback.message.edit_text("Расчёт отменён.")
+        await callback.message.edit_text(t("prayers.cancelled", lang))
+        return
+
+    if action == "prayer_calc_reset" and not draft.get("confirm_reset") and any(draft["progress"].values()):
+        # A new token binds confirmation to the exact counts in this warning.
+        confirmation_id = token_hex(8)
+        lines = [t("prayers.reset_warning", lang)]
+        for key, count in draft["totals"].items():
+            lines.append(t(
+                "prayers.reset_line", lang, name=t(f"prayers.{key}", lang),
+                completed=draft["progress"][key], remaining=count,
+            ))
+        await state.update_data(draft_id=confirmation_id, confirm_reset=True)
+        await callback.answer()
+        await callback.message.edit_text(
+            "\n".join(lines), reply_markup=get_calculation_confirmation_keyboard(confirmation_id, lang, confirm_reset=True),
+        )
+        return
+
+    reset = action == "prayer_calc_confirm_reset"
+    if action not in ("prayer_calc_save", "prayer_calc_confirm_reset") or reset != draft.get("confirm_reset", False):
+        await callback.answer(t("prayers.changed", lang), show_alert=True)
         return
 
     save = prayer_service.update_specific_prayers if draft["individual"] else prayer_service.set_user_prayers
     try:
-        saved = await save(callback.from_user.id, draft["totals"], expected_totals=draft["expected_totals"])
+        saved = await save(
+            callback.from_user.id, draft["totals"], expected_totals=draft["expected_totals"],
+            reset_completed_from=draft["progress"] if reset else None,
+        )
     except PrayerTotalsChanged:
         text, keyboard = await prepare_calculation_preview(
             callback.from_user.id, state, draft["totals"], draft["heading"],
@@ -119,7 +155,7 @@ async def confirm_calculation(callback: CallbackQuery, state: FSMContext):
         return
     await state.clear()
     await callback.answer()
-    await callback.message.edit_text("✅ Расчёт сохранён. Текущий остаток можно посмотреть в учёте намазов.")
+    await callback.message.edit_text(t("prayers.saved", lang))
 
 
 # ======================================
@@ -307,7 +343,7 @@ async def ask_male_total_days_input(callback_or_message, state: FSMContext, is_m
 @router.message(PrayerCalculationStates.male_learning_final_count_input)
 async def process_male_total_days(message: Message, state: FSMContext):
     """Обработка общего количества пропущенных дней"""
-    total_days, error = validate_number_input(message.text, min_val=0, integer_only=True)
+    total_days, error = validate_number_input(message.text, min_val=0, max_val=MAX_PRAYER_COUNT, integer_only=True)
     if error:
         await message.answer(error, parse_mode="MarkdownV2")
         return
@@ -318,7 +354,7 @@ async def process_male_total_days(message: Message, state: FSMContext):
 @router.message(PrayerCalculationStates.manual_input_count)
 async def process_manual_count_input(message: Message, state: FSMContext):
     """Обработка ручного ввода количества намазов"""
-    total_count, error = validate_number_input(message.text, min_val=0, integer_only=True)
+    total_count, error = validate_number_input(message.text, min_val=0, max_val=MAX_PRAYER_COUNT, integer_only=True)
     if error:
         await message.answer(error, parse_mode="MarkdownV2")
         return
@@ -1257,7 +1293,7 @@ async def process_individual_prayer_input(message: Message, state: FSMContext):
     data = await state.get_data()
     prayer_type = data['current_prayer_type']
     
-    count, error = validate_number_input(message.text, min_val=0, integer_only=True)
+    count, error = validate_number_input(message.text, min_val=0, max_val=MAX_PRAYER_COUNT, integer_only=True)
     if error:
         await message.answer(error, parse_mode="MarkdownV2")
         return
@@ -1303,7 +1339,7 @@ async def finish_individual_input(callback: CallbackQuery, state: FSMContext):
 
 def validate_date_input(date_text: str, min_date: date = None, max_date: date = None) -> tuple[date, str]:
     """Валидация ввода даты"""
-    parsed_date = parse_date(date_text)
+    parsed_date = parse_date(date_text or "")
     if not parsed_date:
         return None, "❌ Неверный формат даты\. Используй формат ДД\.ММ\.ГГГГ"
     
@@ -1322,7 +1358,7 @@ def validate_number_input(text: str, min_val: float = None, max_val: float = Non
             value = int(text)
         else:
             value = float(text)
-    except ValueError:
+    except (ValueError, TypeError):
         return None, "❌ Введи корректное число\."
     
     if min_val is not None and value < min_val:

@@ -115,3 +115,171 @@ async def test_individual_input_preserves_progress_and_reconfirms_changed_totals
     prayer = await service.prayer_repo.get_prayer(user_id, "fajr")
     assert (prayer.total_missed, prayer.completed, prayer.remaining) == (0, 3, 0)
     assert (await service.prayer_repo.get_prayer(user_id, "zuhr_safar")).total_missed == 7
+
+
+async def test_reset_requires_confirmation_and_detects_new_completed_marks(telegram):
+    service, user_id, state, feed = telegram
+    await service.update_prayer_count(user_id, "zuhr_safar", 2)
+    await state.set_state(States.manual_input_count)
+    preview, = await feed(message="20")
+    reset = preview.reply_markup.inline_keyboard[1][0].callback_data
+    forged = reset.replace("prayer_calc_reset:", "prayer_calc_confirm_reset:")
+    rejected, = await feed(button=forged)
+    assert rejected.show_alert
+
+    _, warning = await feed(button=reset)
+    assert "Фаджр: восполнено 3 → 0, останется 20" in warning.text
+    assert (await service.prayer_repo.get_prayer(user_id, "fajr")).completed == 3
+    confirm = warning.reply_markup.inline_keyboard[0][0].callback_data
+    await service.update_prayer_count(user_id, "fajr", 1)
+    _, refreshed = await feed(button=confirm)
+    assert "восполнено 4, останется 16" in refreshed.text
+    assert (await service.prayer_repo.get_prayer(user_id, "fajr")).completed == 4
+
+    _, warning = await feed(button=refreshed.reply_markup.inline_keyboard[1][0].callback_data)
+    await feed(button=warning.reply_markup.inline_keyboard[0][0].callback_data)
+    prayer = await service.prayer_repo.get_prayer(user_id, "fajr")
+    assert (prayer.total_missed, prayer.completed, prayer.remaining) == (20, 0, 20)
+    assert (await service.prayer_repo.get_prayer(user_id, "zuhr_safar")).completed == 2
+    assert await state.get_state() is None
+
+    await state.set_state(States.manual_input_count)
+    preview, = await feed(message="20")
+    assert len(preview.reply_markup.inline_keyboard) == 1
+
+
+async def test_telegram_marks_are_independent_and_undo_is_bound_to_the_mark(telegram):
+    service, user_id, _, feed = telegram
+
+    async def counts():
+        prayer = await service.prayer_repo.get_prayer(user_id, "fajr")
+        return prayer.total_missed, prayer.completed, prayer.remaining
+
+    _, menu = await feed(button="category_regular")
+    buttons = {b.callback_data: b.text for row in menu.reply_markup.inline_keyboard for b in row}
+    assert buttons["prayer_dec_fajr"] == "Восполнить"
+    assert buttons["prayer_inc_fajr"] == "Добавить пропуск"
+    _, after_miss = await feed(button="prayer_inc_fajr")
+    assert await counts() == (11, 3, 8)
+    undo = after_miss.reply_markup.inline_keyboard[0][0].callback_data
+    await feed(button=undo)
+    assert await counts() == (10, 3, 7)
+    stale, = await feed(button=undo)
+    assert stale.show_alert
+    _, completed = await feed(button="prayer_dec_fajr")
+    assert await counts() == (10, 4, 6)
+    await feed(button=completed.reply_markup.inline_keyboard[0][0].callback_data)
+    assert await counts() == (10, 3, 7)
+    await feed(button="prayer_adjust:fajr:miss:5")
+    assert await counts() == (15, 3, 12)
+    await feed(button="fast_adjust_fajr_1")
+    assert await counts() == (16, 3, 13)
+    await feed(button="prayer_adjust:fajr:complete:10")
+    assert await counts() == (16, 13, 3)
+    rejected, = await feed(button="prayer_adjust:fajr:complete:5")
+    assert rejected.show_alert
+    assert await counts() == (16, 13, 3)
+    await feed(button="prayer_inc_asr_safar")
+    assert (await service.prayer_repo.get_prayer(user_id, "asr_safar")).remaining == 1
+    await feed(button="prayer_dec_asr_safar")
+    _, safar = await feed(button="category_safar")
+    buttons = [b.callback_data for row in safar.reply_markup.inline_keyboard for b in row]
+    assert "prayer_inc_asr_safar" in buttons and "prayer_dec_asr_safar" not in buttons
+
+
+async def test_telegram_language_and_individual_reset_scope(telegram):
+    service, user_id, state, feed = telegram
+    await UserService().set_language(user_id, "en")
+    await service.update_prayer_count(user_id, "zuhr_safar", 2)
+    await state.set_state(States.manual_input_individual)
+    await state.set_data({"individual_prayers": {"zuhr_safar": 12}})
+    _, preview = await feed(button="finish_individual_input")
+    assert "You’ve made up 2" in preview.text
+    _, warning = await feed(button=preview.reply_markup.inline_keyboard[1][0].callback_data)
+    assert "Reset made-up counts" in warning.text
+    await feed(button=warning.reply_markup.inline_keyboard[0][0].callback_data)
+    prayer = await service.prayer_repo.get_prayer(user_id, "zuhr_safar")
+    assert (prayer.total_missed, prayer.completed) == (12, 0)
+    assert (await service.prayer_repo.get_prayer(user_id, "fajr")).completed == 3
+
+    await UserService().set_language(user_id, "tt")
+    _, menu = await feed(button="category_regular")
+    assert menu.reply_markup.inline_keyboard[1][0].text == "Тутыру"
+
+
+async def test_telegram_manual_completion_rejects_stale_input(telegram):
+    service, user_id, state, feed = telegram
+    await feed(button="manual_input_fajr")
+    await service.update_prayer_count(user_id, "fajr", 1)
+    result, = await feed(message="2")
+    assert "недоступно" in result.text
+    assert (await service.prayer_repo.get_prayer(user_id, "fajr")).completed == 4
+    assert await state.get_state() is None
+
+
+async def test_full_prayer_reset_requires_current_confirmation_and_unchanged_counts(telegram):
+    service, user_id, state, feed = telegram
+
+    async def prompt():
+        _, message = await feed(button="reset_prayers")
+        assert "сафар" in message.text and "Пропущено 17" in message.text
+        return [b.callback_data for b in message.reply_markup.inline_keyboard[0]]
+
+    legacy, = await feed(button="confirm_reset")
+    assert legacy.show_alert
+    old, cancel = await prompt()
+    await feed(button=cancel)
+    current, _ = await prompt()
+    stale, = await feed(button=old)
+    assert stale.show_alert
+    await service.update_prayer_count(user_id, "fajr", 1)
+    _, warning = await feed(button=current)
+    assert "не сброшены" in warning.text
+    assert (await service.prayer_repo.get_prayer(user_id, "fajr")).completed == 4
+    latest, _ = await prompt()
+    await feed(button=latest)
+    assert await state.get_state() is None
+    assert await service.get_user_prayers(user_id) == []
+    await service.increase_missed_prayers(user_id, "fajr")
+    stale, = await feed(button=latest)
+    assert stale.show_alert
+    assert (await service.prayer_repo.get_prayer(user_id, "fajr")).remaining == 1
+
+
+@pytest.mark.parametrize("language", ["ru", "tt", "en"])
+async def test_mark_summary_has_line_breaks_and_no_dead_manual_button(telegram, language):
+    _, user_id, _, feed = telegram
+    await UserService().set_language(user_id, language)
+    _, result = await feed(button="prayer_info_asr")
+    assert len(result.text.splitlines()) == 2 and "\\n" not in result.text
+    assert "manual_input_asr" not in {b.callback_data for row in result.reply_markup.inline_keyboard for b in row}
+    _, result = await feed(button="prayer_inc_asr")
+    assert len(result.text.splitlines()) == 4
+
+
+async def test_progress_uses_the_remaining_debt_of_each_prayer(telegram):
+    service, user_id, _, feed = telegram
+    await service.update_specific_prayers(user_id, {"fajr": 1, "zuhr_safar": 4})
+    _, stats = await feed(button="show_stats")
+    assert "20.0%" in stats.text.replace("\\", "")
+    await service.update_specific_prayers(user_id, {"fajr": 0, "zuhr_safar": 0})
+    _, stats = await feed(button="show_stats")
+    assert "Восполнено: *3*" in stats.text and "%" not in stats.text
+
+
+async def test_invalid_manual_input_does_not_replace_existing_counts(telegram):
+    service, user_id, state, feed = telegram
+    await state.set_state(States.manual_input_count)
+    for value in (None, str(10**30)):
+        message, = await feed(message=value)
+        assert "❌" in message.text and not message.reply_markup
+        assert await state.get_state() == States.manual_input_count.state
+        assert (await service.prayer_repo.get_prayer(user_id, "fajr")).total_missed == 10
+
+
+async def test_legacy_fasting_button_does_not_update_prayer_counts(telegram):
+    service, user_id, _, feed = telegram
+    await service.user_repo.update_user(user_id, is_registered=True)
+    await feed(button="fast_adjust_missed_3")
+    assert (await service.user_repo.get_user_by_telegram_id(user_id)).fasting_missed_days == 3
+    assert (await service.prayer_repo.get_prayer(user_id, "fajr")).total_missed == 10
