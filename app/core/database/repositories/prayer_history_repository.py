@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from typing import List
 
 from aiosqlite import Connection
@@ -31,21 +32,34 @@ class PrayerHistoryRepository:
         ))
         return cursor.lastrowid
 
-    async def get_user_history(self, user_id: int, limit: int = 50) -> List[PrayerHistory]:
-        """Получение истории пользователя"""
+    async def get_user_history(
+        self, user_id: int, limit: int = 50, *, before_id: int | None = None,
+    ) -> List[PrayerHistory]:
+        """Продолжаем с предыдущей страницы даже при новых отметках в боте."""
         connection = await db_manager.get_connection()
         try:
             cursor = await connection.execute("""
-                SELECT * FROM prayer_history 
-                WHERE user_id = ? 
+                SELECT * FROM prayer_history
+                WHERE user_id = :user_id AND (
+                    :before_id IS NULL OR (created_at, id) < (
+                        SELECT created_at, id FROM prayer_history
+                        WHERE user_id = :user_id AND id = :before_id
+                    )
+                )
                 ORDER BY created_at DESC, id DESC
-                LIMIT ?
-            """, (user_id, limit))
+                LIMIT :limit
+            """, {"user_id": user_id, "before_id": before_id, "limit": limit})
             rows = await cursor.fetchall()
             
             history = []
             for row in rows:
+                # SQLite CURRENT_TIMESTAMP хранится в UTC без суффикса часового пояса.
+                created_at = datetime.fromisoformat(row['created_at'])
+                if created_at.tzinfo is None:
+                    created_at = created_at.replace(tzinfo=timezone.utc)
                 history.append(PrayerHistory(
+                    id=row['id'],
+                    created_at=created_at,
                     user_id=row['user_id'],
                     prayer_type=row['prayer_type'],
                     action=row['action'],

@@ -13,9 +13,15 @@ class PrayerHistory(BaseModel):
         amount: int,
         previous_value: int,
         new_value: int,
-        comment: Optional[str] = None
+        comment: Optional[str] = None,
+        *,
+        id: int | None = None,
+        created_at: datetime | None = None,
     ):
         super().__init__()
+        self.id = id
+        if created_at is not None:
+            self.created_at = created_at
         self.user_id = user_id
         self.prayer_type = prayer_type
         self.action = action

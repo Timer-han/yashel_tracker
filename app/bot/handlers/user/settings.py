@@ -357,6 +357,7 @@ async def confirm_reset_all_data(callback: CallbackQuery):
         "🔄 *Полный сброс данных*\n\n"
         "⚠️ *ВНИМАНИЕ\!* Это действие:\n"
         "• Удалит всю статистику намазов\n"
+        "• Обнулит дни поста, сохранив историю отметок\n"
         "• Сбросит настройки профиля\n"
         "• Потребует повторной регистрации\n\n"
         "Это действие *НЕОБРАТИМО*\!\n\n"
@@ -380,8 +381,7 @@ async def reset_all_data_confirmed(callback: CallbackQuery):
         city=None,
         prayer_start_date=None,
         adult_date=None,
-        fasting_missed_days=0,
-        fasting_completed_days=0,
+        reset_fasting=True,
         hayd_average_days=None,
         childbirth_count=0,
         childbirth_data=None,

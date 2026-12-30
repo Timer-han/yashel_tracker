@@ -50,7 +50,7 @@ def test_female_complex_excludes_average_hayd_days_over_a_year():
     assert all(result[key] == 0 for key in SAFAR_KEYS)
 
 
-def test_female_complex_use_total_hayd_days_is_capped_by_remaining_days():
+def test_female_complex_uses_total_hayd_days():
     result = make_service().calculate_female_prayers_complex(
         maturity_date=date(2020, 1, 1),
         prayer_start_date=date(2021, 1, 1),
@@ -60,7 +60,7 @@ def test_female_complex_use_total_hayd_days_is_capped_by_remaining_days():
     assert all(result[key] == 329 for key in PRAYER_KEYS)
 
 
-def test_female_complex_excludes_nifas_and_pregnancy_from_a_birth():
+def test_female_complex_counts_pregnancy_and_excludes_nifas():
     result = make_service().calculate_female_prayers_complex(
         maturity_date=date(2020, 1, 1),
         prayer_start_date=date(2021, 1, 1),
@@ -72,10 +72,9 @@ def test_female_complex_excludes_nifas_and_pregnancy_from_a_birth():
             'nifas_days': 40,
         }],
     )
-    # Pregnancy + nifas around the birth meaningfully reduce the missed-prayer count
-    # compared to the no-events case (309 days) above.
-    assert all(result[key] == 147 for key in PRAYER_KEYS)
-    assert all(result[key] < 309 for key in PRAYER_KEYS)
+    # 152 days of pregnancy remain due. 174 eligible days give 28 estimated hayd days.
+    # 366 - 40 - 28 = 298, plus floor(298 / 100) = 2.
+    assert all(result[key] == 300 for key in PRAYER_KEYS)
 
 
 def test_estimate_maturity_age_female_is_eight_and_a_half_years():

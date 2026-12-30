@@ -6,8 +6,11 @@ from ....core.database.models.prayer import Prayer
 from ....core.i18n import t
 
 
-def _undo_button(key: str, mark_id: int, lang: str) -> InlineKeyboardButton:
-    return InlineKeyboardButton(text=t("prayers.undo", lang), callback_data=f"prayer_undo:{key}:{mark_id}")
+def _undo_button(key: str, mark_id: int, lang: str, *, short: bool = False) -> InlineKeyboardButton:
+    return InlineKeyboardButton(
+        text=t("prayers.undoShort" if short else "prayers.undo", lang),
+        callback_data=f"prayer_undo:{key}:{mark_id}",
+    )
 
 
 def get_prayer_adjustment_keyboard(
@@ -53,24 +56,27 @@ def get_compact_prayer_tracking_keyboard(
     prayers: list[Prayer], category: str, lang: str, undo: tuple[str, int] | None = None,
 ) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    if undo:
-        builder.row(_undo_button(*undo, lang))
     remaining = {p.prayer_type: p.remaining for p in prayers}
     for key in config.PRAYER_TYPES:
         if key.endswith("_safar") != (category == "safar"):
             continue
         count = remaining.get(key, 0)
-        builder.row(InlineKeyboardButton(
-            text=f"{t(f'prayers.{key}', lang)} · {t('prayers.remaining', lang)} {count}",
+        name = t("prayers." + key.removesuffix("_safar"), lang)
+        row = [InlineKeyboardButton(
+            text=f"{name} {count}",
             callback_data=f"prayer_info_{key}",
-        ))
-        actions = []
+        )]
         if count:
-            actions.append(InlineKeyboardButton(text=t("prayers.complete", lang), callback_data=f"prayer_dec_{key}"))
-        actions.append(InlineKeyboardButton(text=t("prayers.miss", lang), callback_data=f"prayer_inc_{key}"))
-        builder.row(*actions)
+            row.append(InlineKeyboardButton(text=t("prayers.complete", lang), callback_data=f"prayer_dec_{key}"))
+        row.append(InlineKeyboardButton(text=t("prayers.miss", lang), callback_data=f"prayer_inc_{key}"))
+        builder.row(*row)
 
     other = "safar" if category == "regular" else "regular"
-    builder.row(InlineKeyboardButton(text=t(f"prayers.{other}", lang), callback_data=f"switch_to_{other}"))
-    builder.row(InlineKeyboardButton(text=t("prayers.back", lang), callback_data="back_to_categories"))
+    navigation = [
+        InlineKeyboardButton(text=t(f"prayers.{other}Short", lang), callback_data=f"switch_to_{other}"),
+        InlineKeyboardButton(text=t("prayers.back", lang), callback_data="back_to_categories"),
+    ]
+    if undo:
+        navigation.insert(0, _undo_button(*undo, lang, short=True))
+    builder.row(*navigation)
     return builder.as_markup()

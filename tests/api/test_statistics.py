@@ -1,6 +1,6 @@
 async def test_my_statistics_reflects_tracked_prayers(authed_client):
     client, _ = authed_client
-    client.post("/api/prayers/set", json={"prayers": {"fajr": 50, "zuhr": 50}})
+    client.post("/api/prayers/set", json={"prayers": {"fajr": 50, "zuhr": 50}, "expected_totals": {"fajr": 0, "zuhr": 0}})
     client.patch("/api/prayers/fajr", json={"change": 10})
 
     response = client.get("/api/statistics/me")
@@ -16,7 +16,7 @@ async def test_my_statistics_keys_per_prayer_breakdown_by_canonical_code(authed_
     """The API must return codes like "fajr", not the bot's Russian label "Фаджр" --
     the frontend's own i18n catalog is responsible for localizing the display name."""
     client, _ = authed_client
-    client.post("/api/prayers/set", json={"prayers": {"fajr": 50}})
+    client.post("/api/prayers/set", json={"prayers": {"fajr": 50}, "expected_totals": {"fajr": 0}})
 
     response = client.get("/api/statistics/me")
 
@@ -27,7 +27,7 @@ async def test_my_statistics_keys_per_prayer_breakdown_by_canonical_code(authed_
 
 async def test_export_includes_profile_prayers_and_history(authed_client):
     client, telegram_id = authed_client
-    client.post("/api/prayers/set", json={"prayers": {"asr": 20}})
+    client.post("/api/prayers/set", json={"prayers": {"asr": 20}, "expected_totals": {"asr": 0}})
 
     response = client.get("/api/statistics/export")
 

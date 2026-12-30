@@ -1,24 +1,36 @@
+from datetime import timedelta, timezone
+
 from aiogram import Router, F
+from aiogram.enums import ChatType
 from aiogram.types import Message, CallbackQuery
 from aiogram.fsm.context import FSMContext
 
 from ...keyboards.user.fasting import (
-    get_fasting_keyboard, 
+    get_fasting_keyboard,
+    get_fasting_history_keyboard,
+    get_fasting_reset_keyboard,
     get_fasting_calculation_method_keyboard,
     get_female_fasting_calculation_method_keyboard,
     get_fasting_confirmation_keyboard
 )
-from ....core.database.repositories.user_repository import UserRepository
+from ....core.database.repositories.fasting_repository import (
+    FastingChange, FastingConflict, FastingRepository,
+)
+from ...utils.callback_response import send_result_message, show_callback_result
 from ....core.services.fasting_calculation_service import FastingCalculationService
 from ....core.services.user_service import UserService
 from ...states.fasting import FastingStates
 from ....core.config import config, escape_markdown
-from ....core.i18n import menu_variants
+from ....core.i18n import menu_variants, t
 from ...utils.date_utils import parse_date, format_date
 
 router = Router()
 fasting_calc_service = FastingCalculationService()
 user_service = UserService()
+fasting_repo = FastingRepository()
+HISTORY_PAGE_SIZE = 5
+MOSCOW = timezone(timedelta(hours=3))
+
 
 @router.message(F.text.in_(menu_variants("menu.fasting")))
 async def show_fasting_menu(message: Message, state: FSMContext):
@@ -37,7 +49,7 @@ async def show_fasting_menu(message: Message, state: FSMContext):
     
     await message.answer(
         fasting_menu_text(user),
-        reply_markup=get_fasting_keyboard(),
+        reply_markup=get_fasting_keyboard(user.language_code, can_complete=user.fasting_remaining_days > 0),
         parse_mode="MarkdownV2",
     )
 
@@ -47,19 +59,20 @@ def fasting_menu_text(user) -> str:
     completed_days = user.fasting_completed_days or 0
     remaining_days = max(0, missed_days - completed_days)
 
+    lang = user.language_code
     stats_text = (
-        "📿 *Посты*\n\n"
-        f"📝 Пропущено дней: *{missed_days}*\n"
-        f"✅ Восполнено дней: *{completed_days}*\n"
-        f"⏳ Осталось: *{remaining_days}*\n"
+        f"{t('menu.fasting', lang)}\n\n"
+        f"📝 {t('fasting.missedLabel', lang)}: *{missed_days}*\n"
+        f"✅ {t('fasting.completedLabel', lang)}: *{completed_days}*\n"
+        f"⏳ {t('fasting.leftLabel', lang)}: *{remaining_days}*"
     )
-
     if missed_days > 0:
-        progress = (completed_days / missed_days) * 100
-        filled = min(10, max(0, int(progress / 10)))
-        progress_bar = "▓" * filled + "░" * (10 - filled)
-        stats_text += escape_markdown(f"\n📊 Прогресс: [{progress_bar}] {progress:.1f}%")
+        progress = min(100, completed_days / missed_days * 100)
+        filled = int(progress / 10)
+        bar = "▓" * filled + "░" * (10 - filled)
+        stats_text += escape_markdown(f"\n\n📊 [{bar}] {progress:.1f}%")
     return stats_text
+
 
 @router.callback_query(F.data == "fast_calculate")
 async def start_fast_calculation(callback: CallbackQuery, state: FSMContext):
@@ -277,243 +290,167 @@ async def _show_calculation_result(message: Message, result: dict, state: FSMCon
         if result.get('details'):
             result_text += result['details'] + "\n\n"
     
+    user = await user_service.get_or_create_user(message.from_user.id)
+    result_text += escape_markdown(t(
+        "fasting.preview", user.language_code, old=user.fasting_missed_days, new=result["fasting_days"],
+    )) + "\n\n"
+    if user.fasting_completed_days:
+        result_text += escape_markdown(t(
+            "fasting.replace", user.language_code, count=user.fasting_completed_days,
+        )) + "\n\n"
     result_text += "💾 Сохранить этот результат\?"
     
-    # Сохраняем результат в состоянии
-    await state.update_data(calculation_result=result['fasting_days'])
-    
-    await message.answer(
+    preview = await message.answer(
         result_text,
-        reply_markup=get_fasting_confirmation_keyboard(),
+        reply_markup=get_fasting_confirmation_keyboard(user.language_code, user.fasting_completed_days, result["fasting_days"]),
         parse_mode="MarkdownV2"
+    )
+    await state.update_data(
+        calculation_result=result["fasting_days"], calculation_action="manual" if method == "manual" else "calculation",
+        previous_counts=(user.fasting_missed_days, user.fasting_completed_days), preview_id=preview.message_id,
     )
     await state.set_state(FastingStates.confirmation)
 
-@router.callback_query(FastingStates.confirmation, F.data == "fast_confirm_save")
+
+@router.callback_query(FastingStates.confirmation, F.data.in_({"fast_confirm_save", "fast_confirm_clear"}))
 async def save_calculation_result(callback: CallbackQuery, state: FSMContext):
-    """Сохранение результата расчета"""
     data = await state.get_data()
-    fasting_days = data.get('calculation_result', 0)
-    
-    # Сохраняем в базу данных
-    user_repo = UserRepository()
-    
-    success = await user_repo.update_user(
-        telegram_id=callback.from_user.id,
-        fasting_missed_days=fasting_days,
-        fasting_completed_days=0  # Сбрасываем восполненные при новом расчете
-    )
-    
-    if success:
-        await callback.message.edit_text(
-            f"✅ Результат сохранен\!\n\n"
-            f"📝 Пропущенных дней поста: *{fasting_days}*\n\n"
-            "🤲 Пусть Аллах облегчит тебе восполнение постов\!",
-            parse_mode="MarkdownV2"
+    user = await user_service.get_or_create_user(callback.from_user.id)
+    lang = user.language_code
+    if not user.is_registered or data.get("preview_id") != callback.message.message_id:
+        await callback.answer(t("calc.expired", lang), show_alert=True)
+        return
+    try:
+        change = await fasting_repo.apply(
+            user.telegram_id, data["calculation_action"], data["calculation_result"],
+            source="bot", expected=tuple(data["previous_counts"]),
+            reset_completed=callback.data == "fast_confirm_clear",
         )
+    except FastingConflict:
+        await _show_conflict(callback, lang)
     else:
-        await callback.message.edit_text("❌ Ошибка при сохранении данных.")
-    
+        await _show_change(callback, change, lang)
     await state.clear()
 
-@router.callback_query(F.data.in_(["fast_confirm_cancel", "fast_calc_cancel"]))
+
+@router.callback_query(F.data.in_({"fast_confirm_cancel", "fast_calc_cancel"}))
 async def cancel_calculation(callback: CallbackQuery, state: FSMContext):
     """Отмена расчета постов"""
     await callback.message.edit_text("❌ Расчет отменен.")
     await state.clear()
 
-@router.callback_query(F.data.in_({"fast_completed", "fast_missed", "fast_stats", "fast_reset"}))
+
+def _describe_change(change: FastingChange, lang: str) -> str:
+    lines = []
+    if change.action in {"manual", "calculation", "reset"}:
+        lines.append(t(f"fasting.saved.{change.action}", lang))
+    if change.missed_before != change.missed_after:
+        icon = "📝" if change.missed_after > change.missed_before else "↩️"
+        lines.append(f"{icon} {t('fasting.missedDays', lang)}: {change.missed_before} → {change.missed_after}")
+    if change.completed_before != change.completed_after:
+        icon = "✅" if change.completed_after > change.completed_before else "↩️"
+        lines.append(f"{icon} {t('fasting.completedDays', lang)}: {change.completed_before} → {change.completed_after}")
+    lines.append(f"⏳ {t('fasting.leftLabel', lang)}: {change.remaining_before} → {change.remaining_after}")
+    return "\n".join(lines)
+
+
+async def _show_change(callback: CallbackQuery, change: FastingChange, lang: str):
+    text = _describe_change(change, lang) if change.changed else t("fasting.unchanged", lang)
+    if change.action == "completed" and change.remaining_before > 0 and change.remaining_after == 0:
+        text += "\n\n" + t("fasting.finished", lang)
+    await show_callback_result(callback, text)
+    await send_result_message(
+        callback.message, t("menu.fasting", lang),
+        reply_markup=get_fasting_keyboard(lang, can_complete=change.remaining_after > 0),
+    )
+
+
+async def _show_conflict(callback: CallbackQuery, lang: str):
+    user = await user_service.get_or_create_user(callback.from_user.id)
+    await show_callback_result(
+        callback, t("fasting.changed", lang),
+        reply_markup=get_fasting_keyboard(lang, can_complete=user.fasting_remaining_days > 0),
+    )
+
+
+async def _show_history(callback: CallbackQuery, lang: str):
+    if callback.message.chat.type != ChatType.PRIVATE:
+        await callback.answer(t("fasting.private", lang), show_alert=True)
+        return
+    _, _, cursor = callback.data.partition(":")
+    before_id = int(cursor) if cursor else None
+    if before_id is not None and not 0 < before_id < 2**63:
+        await callback.answer(t("calc.expired", lang))
+        return
+    events = await fasting_repo.history(callback.from_user.id, HISTORY_PAGE_SIZE + 1, before_id)
+    lines = [t("fasting.historyTitle", lang)]
+    if not events:
+        lines.append(t("fasting.empty", lang))
+    for event in events[:HISTORY_PAGE_SIZE]:
+        when = event.created_at.astimezone(MOSCOW).strftime("%d.%m.%Y %H:%M")
+        source = t(f"fasting.{event.source}", lang)
+        lines.append(f"{when} · {source}\n{_describe_change(event, lang)}")
+    next_cursor = events[HISTORY_PAGE_SIZE - 1].id if len(events) > HISTORY_PAGE_SIZE else None
+    await show_callback_result(
+        callback, "\n\n".join(lines), reply_markup=get_fasting_history_keyboard(lang, next_cursor),
+    )
+
+
+@router.callback_query(F.data.in_({"fast_completed", "fast_missed", "fast_stats", "fast_reset", "fast_done"}))
+@router.callback_query(F.data.regexp(r"^fast_history(?::[0-9]+)?$"))
+@router.callback_query(F.data.regexp(r"^fast_reset:[0-9]+:[0-9]+$"))
+@router.callback_query(F.data.regexp(r"^fast_adjust_(?:missed|completed)_[0-9]+$"))
 async def handle_fasting_actions(callback: CallbackQuery):
-    """Обработка действий с постами"""
-    action = callback.data.split("_")[1]
-    
     user = await user_service.get_or_create_user(callback.from_user.id)
-    
+    lang = user.language_code
     if not user.is_registered:
-        await callback.answer("❌ Сначала пройдите регистрацию", show_alert=True)
+        await callback.answer("❌ Сначала пройди регистрацию", show_alert=True)
         return
-    
-    user_repo = UserRepository()
-    
-    if action in {"completed", "missed"}:
-        await user_repo.change_fasting_days(callback.from_user.id, action, 1)
-        updated_user = await user_service.get_or_create_user(callback.from_user.id)
-        await send_fasting_action_message_and_update_menu(callback, action, updated_user)
 
-    elif action == "stats":
-        # Показываем детальную статистику
-        missed_days = user.fasting_missed_days or 0
-        completed_days = user.fasting_completed_days or 0
-        remaining_days = max(0, missed_days - completed_days)
-        
-        stats_text = (
-            f"📊 *Детальная статистика постов:*\n\n"
-            f"📝 Всего пропущено: *{missed_days}*\n"
-            f"✅ Восполнено: *{completed_days}*\n"
-            f"⏳ Осталось: *{remaining_days}*\n\n"
-        )
-        
-        if missed_days > 0:
-            progress = (completed_days / missed_days) * 100
-            progress_bar = "▓" * int(progress / 10) + "░" * (10 - int(progress / 10))
-            stats_text += escape_markdown(f"📈 Прогресс: [{progress_bar}] {progress:.1f}%\n\n")
-            
-            if progress >= 80:
-                stats_text += "🎯 Вы почти у цели\! Не останавливайтесь\!"
-            elif progress >= 50:
-                stats_text += "💪 Отличный прогресс\! Продолжайте в том же духе\!"
-            elif progress >= 25:
-                stats_text += "📈 Хорошее начало\! Держите темп\!"
-            else:
-                stats_text += "🌱 Каждый день поста приближает к цели\!"
-        elif missed_days == 0:
-            stats_text += "💡 Сначала рассчитайте количество пропущенных постов"
+    action, _, args = callback.data.removeprefix("fast_").partition(":")
+    if action == "history":
+        await _show_history(callback, lang)
+        return
+    if action in {"stats", "done"}:
+        keyboard = get_fasting_keyboard(lang, can_complete=user.fasting_remaining_days > 0)
+        if action == "done":
+            await callback.answer()
+            await callback.message.edit_text(fasting_menu_text(user), reply_markup=keyboard, parse_mode="MarkdownV2")
         else:
-            stats_text += "🎉 Все посты восполнены\! Машаа Ллах\!"
-        
-        # if user.gender == 'female' and user.hayd_average_days:
-        #     stats_text += f"\n\n📋 *Примечание для женщин:*\n"
-        #     stats_text += f"• Текущая продолжительность хайда: {user.hayd_average_days} дней\n"
-        #     stats_text += f"• Расчет учитывает дни хайда и нифаса\n"
-        #     if user.childbirth_count > 0:
-        #         stats_text += f"• Количество родов: {user.childbirth_count}\n"
-                
-        stats_text += "\n\n🤲 Да примет Аллах ваши усилия\!"
-        
-        await callback.message.answer(stats_text, parse_mode="MarkdownV2")
+            await callback.answer()
+            await callback.message.answer(fasting_menu_text(user), parse_mode="MarkdownV2")
         return
-    
-    elif action == "reset":
-        # Сброс всех данных о постах
-        await user_repo.update_user(
-            telegram_id=callback.from_user.id,
-            fasting_missed_days=0,
-            fasting_completed_days=0
-        )
-        await callback.answer("🔄 Данные о постах сброшены")
-        
-        # Обновляем меню после сброса
-        updated_user = await user_service.get_or_create_user(callback.from_user.id)
-        
-        # Отправляем новое меню после сброса
-        menu_text = (
-            "📿 *Посты*\n\n"
-            f"📝 Пропущено дней: *{updated_user.fasting_missed_days or 0}*\n"
-            f"✅ Восполнено дней: *{updated_user.fasting_completed_days or 0}*\n"
-            f"⏳ Осталось: *{max(0, (updated_user.fasting_missed_days or 0) - (updated_user.fasting_completed_days or 0))}*\n"
-        )
-        
-        await callback.message.edit_text(
-            menu_text,
-            reply_markup=get_fasting_keyboard(),
-            parse_mode="MarkdownV2"
-        )
 
-# Обработчики для быстрых действий (изменение на несколько дней)
-@router.callback_query(F.data.startswith("fast_adjust_"))
-async def handle_fast_adjustment(callback: CallbackQuery):
-    """Обработка быстрого изменения количества дней поста"""
+    amount = 1
+    expected = None
+    if action == "reset":
+        if not args:
+            if not (user.fasting_missed_days or user.fasting_completed_days):
+                await callback.answer(t("fasting.unchanged", lang))
+                return
+            await show_callback_result(
+                callback, t("fasting.confirmReset", lang, missed=user.fasting_missed_days,
+                            completed=user.fasting_completed_days),
+                reply_markup=get_fasting_reset_keyboard(lang, user.fasting_missed_days, user.fasting_completed_days),
+            )
+            return
+        missed, completed = args.split(":")
+        expected = (int(missed), int(completed))
+    elif action.startswith("adjust_"):
+        _, action, count = action.split("_")
+        amount = int(count)
+        if amount <= 0:
+            await callback.answer(t("calc.numberError", lang), show_alert=True)
+            return
     try:
-        parts = callback.data.split("_")
-        action_type = parts[2]  # "completed" или "missed"
-        amount = int(parts[3])
-    except (IndexError, ValueError):
-        await callback.answer("❌ Ошибка данных", show_alert=True)
-        return
-    
-    user = await user_service.get_or_create_user(callback.from_user.id)
-    
-    if not user.is_registered:
-        await callback.answer("❌ Сначала пройдите регистрацию", show_alert=True)
-        return
-    
-    user_repo = UserRepository()
-    
-    if action_type not in {"completed", "missed"} or amount <= 0:
-        await callback.answer("❌ Ошибка данных", show_alert=True)
-        return
-    await user_repo.change_fasting_days(callback.from_user.id, action_type, amount)
-
-    # Получаем обновленные данные и отправляем уведомление
-    updated_user = await user_service.get_or_create_user(callback.from_user.id)
-    await send_fasting_action_message_and_update_menu(callback, action_type, updated_user, amount)
-
-@router.callback_query(F.data == "fast_done")
-async def finish_fast_actions(callback: CallbackQuery):
-    """Завершение работы с постами"""
-    user = await user_service.get_or_create_user(callback.from_user.id)
-    if not user.is_registered:
-        await callback.answer("❌ Сначала пройдите регистрацию", show_alert=True)
-        return
-    await callback.answer()
-    await callback.message.edit_text(
-        fasting_menu_text(user), reply_markup=get_fasting_keyboard(), parse_mode="MarkdownV2",
-    )
-
-async def send_fasting_action_message_and_update_menu(callback_query, action_type: str, user_data, amount: int = 1):
-    """Отправка уведомления о действии и обновление меню постов"""
-    
-    # Формируем текст уведомления в зависимости от действия
-    if action_type == "completed":
-        if amount == 1:
-            action_text = "восполнен 1 день поста"
-            action_emoji = "✅"
+        change = await fasting_repo.apply(user.telegram_id, action, amount, source="bot", expected=expected)
+    except FastingConflict:
+        if action == "completed":
+            current = await user_service.get_or_create_user(user.telegram_id)
+            left = current.fasting_remaining_days
+            text = t("fasting.tooMany", lang, count=left) if left else t("fasting.nothingLeft", lang)
+            await callback.answer(text, show_alert=True)
         else:
-            action_text = f"восполнено {amount} дней поста"
-            action_emoji = "✅"
-    elif action_type == "missed":
-        if amount == 1:
-            action_text = "добавлен 1 пропущенный день поста"
-            action_emoji = "➕"
-        else:
-            action_text = f"добавлено {amount} пропущенных дней поста"
-            action_emoji = "➕"
-    else:
-        action_text = "изменен"
-        action_emoji = "🔄"
-    
-    missed_days = user_data.fasting_missed_days or 0
-    completed_days = user_data.fasting_completed_days or 0
-    remaining_days = max(0, missed_days - completed_days)
-    
-    # Определяем progress bar
-    if missed_days > 0:
-        progress = (completed_days / missed_days) * 100
-        progress_bar = "▓" * int(progress / 10) + "░" * (10 - int(progress / 10))
-        progress_text = escape_markdown(f"\n📊 [{progress_bar}] {progress:.1f}%")
-    else:
-        progress_text = ""
-    
-    notification_text = (
-        f"{action_emoji} *Посты:* {action_text}\n\n"
-        f"📝 Всего пропущено: *{missed_days}*\n"
-        f"✅ Восполнено: *{completed_days}*\n"
-        f"⏳ Осталось: *{remaining_days}*"
-        f"{progress_text}"
-    )
-    
-    # Мотивационное сообщение
-    if remaining_days == 0 and missed_days > 0:
-        notification_text += f"\n\n🎉 *Машаа Ллах\!* Все посты восполнены\!"
-    
-    # 1. Редактируем текущее сообщение в уведомление
-    await callback_query.message.edit_text(notification_text, parse_mode="MarkdownV2")
-    
-    # 2. Отправляем новое меню постов
-    menu_text = (
-        "📿 *Посты*\n\n"
-        f"📝 Пропущено дней: *{missed_days}*\n"
-        f"✅ Восполнено дней: *{completed_days}*\n"
-        f"⏳ Осталось: *{remaining_days}*\n"
-    )
-    
-    if missed_days > 0:
-        progress = (completed_days / missed_days) * 100
-        progress_bar = "▓" * int(progress / 10) + "░" * (10 - int(progress / 10))
-        menu_text += escape_markdown(f"\n📊 Прогресс: [{progress_bar}] {progress:.1f}%")
-    
-    await callback_query.message.answer(
-        menu_text,
-        reply_markup=get_fasting_keyboard(),
-        parse_mode="MarkdownV2"
-    )
+            await _show_conflict(callback, lang)
+        return
+    await _show_change(callback, change, lang)

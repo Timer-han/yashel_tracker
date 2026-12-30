@@ -11,6 +11,7 @@ from ...keyboards.user.prayer_tracking import (
     get_compact_prayer_tracking_keyboard,
 )
 from ...utils.prayer_utils import prayer_progress_percent
+from ...utils.callback_response import send_result_message, show_callback_result
 from ....core.services.prayer_service import PrayerService
 from ....core.database.models.prayer import Prayer
 from ....core.database.repositories.prayer_repository import PrayerTotalsChanged
@@ -60,9 +61,8 @@ async def show_category(callback: CallbackQuery):
     category = callback.data.rsplit("_", 1)[1]
     lang = await _language(callback.from_user.id)
     prayers = await prayer_service.get_user_prayers(callback.from_user.id)
-    await callback.answer()
-    await callback.message.edit_text(
-        t(f"prayers.{category}", lang),
+    await show_callback_result(
+        callback, t(f"prayers.{category}", lang) + "\n" + t("prayers.trackingHint", lang),
         reply_markup=get_compact_prayer_tracking_keyboard(prayers, category, lang),
     )
 
@@ -74,17 +74,21 @@ async def _show_counts(
     prayers = await prayer_service.get_user_prayers(callback.from_user.id)
     prayer = next((p for p in prayers if p.prayer_type == key), Prayer(callback.from_user.id, key))
     if detail:
+        title_key = key
         keyboard = get_prayer_adjustment_keyboard(
             key, prayer.remaining, lang, mark_id, can_edit=bool(prayer.total_missed or prayer.completed),
         )
     else:
-        category = "safar" if key.endswith("_safar") else "regular"
-        keyboard = get_compact_prayer_tracking_keyboard(prayers, category, lang, (key, mark_id) if mark_id else None)
-    await callback.answer()
-    text = _summary(prayer, lang)
-    if notice:
-        text = f"{notice}\n\n{text}"
-    await callback.message.edit_text(text, reply_markup=keyboard)
+        title_key = "safar" if key.endswith("_safar") else "regular"
+        keyboard = get_compact_prayer_tracking_keyboard(prayers, title_key, lang, (key, mark_id) if mark_id else None)
+    summary = _summary(prayer, lang)
+    if not notice:
+        await show_callback_result(callback, summary, reply_markup=keyboard)
+        return
+
+    # Оставляем итог без кнопок в переписке. Дальше меняется только новое меню.
+    await show_callback_result(callback, f"{notice}\n{summary}", popup=notice)
+    await send_result_message(callback.message, t(f"prayers.{title_key}", lang), reply_markup=keyboard)
 
 
 @router.callback_query(F.data.startswith("prayer_info_"))
@@ -201,8 +205,7 @@ async def resolve_prayer_reset(callback: CallbackQuery, state: FSMContext):
         except PrayerTotalsChanged:
             result = "prayers.stale_reset"
     await state.clear()
-    await callback.answer()
-    await callback.message.edit_text(t(result, lang))
+    await show_callback_result(callback, t(result, lang))
 
 
 @router.callback_query(F.data == "safar_divider")
@@ -249,6 +252,9 @@ async def process_manual_input(message: Message, state: FSMContext):
     await state.clear()
     prayer = await prayer_service.prayer_repo.get_prayer(message.from_user.id, key)
     if prayer:
+        if change:
+            await message.answer(_summary(prayer, lang))
         await message.answer(
-            _summary(prayer, lang), reply_markup=get_prayer_adjustment_keyboard(key, prayer.remaining, lang),
+            t(f"prayers.{key}", lang) if change else _summary(prayer, lang),
+            reply_markup=get_prayer_adjustment_keyboard(key, prayer.remaining, lang),
         )

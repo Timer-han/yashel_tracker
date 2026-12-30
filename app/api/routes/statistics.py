@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from ...core.config import config
+from ...core.database.repositories.fasting_repository import FastingRepository
 from ...core.database.models.user import User
 from ...core.database.repositories.prayer_history_repository import PrayerHistoryRepository
 from ...core.services.prayer_service import PrayerService
@@ -35,6 +36,7 @@ async def export_my_data(user: User = Depends(get_current_user)):
     history = await _history_repo.get_user_history(user.telegram_id, limit=10_000)
 
     return ExportResponse(
+        fasting_history=await FastingRepository().history(user.telegram_id, limit=-1),
         profile=ProfileResponse.from_user(user).model_dump(mode="json"),
         prayers=[
             {
@@ -48,6 +50,7 @@ async def export_my_data(user: User = Depends(get_current_user)):
         history=[
             {
                 "prayer_type": h.prayer_type,
+                "created_at": h.created_at,
                 "action": h.action,
                 "amount": h.amount,
                 "previous_value": h.previous_value,

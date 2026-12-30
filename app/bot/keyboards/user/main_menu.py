@@ -2,7 +2,7 @@ from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMar
 from aiogram.utils.keyboard import ReplyKeyboardBuilder, InlineKeyboardBuilder
 from typing import List
 from ....core.config import config
-from ....core.i18n import DEFAULT_LANGUAGE, t
+from ....core.i18n import DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES, t
 
 def get_main_menu_keyboard(lang: str = DEFAULT_LANGUAGE) -> ReplyKeyboardMarkup:
     """Основное меню пользователя"""
@@ -64,3 +64,12 @@ def get_admin_menu_keyboard(lang: str = DEFAULT_LANGUAGE) -> ReplyKeyboardMarkup
     builder.adjust(2, 2, 2, 3)
 
     return builder.as_markup(resize_keyboard=True)
+
+
+MAIN_MENU_TEXTS = frozenset(
+    button.text
+    for build in (get_main_menu_keyboard, get_moderator_menu_keyboard, get_admin_menu_keyboard)
+    for lang in SUPPORTED_LANGUAGES
+    for row in build(lang).keyboard
+    for button in row
+)

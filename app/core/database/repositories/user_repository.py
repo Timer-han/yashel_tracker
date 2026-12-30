@@ -1,27 +1,15 @@
-from typing import Literal, Optional, List
+from typing import Optional, List
 import datetime
 from ...date_utils import calculate_age
 from ..connection import db_manager
 from ..models.user import User
+from .fasting_repository import FastingRepository
 import logging
 logger = logging.getLogger(__name__)
 
 class UserRepository:
     """Репозиторий для работы с пользователями"""
 
-    async def change_fasting_days(self, telegram_id: int, counter: Literal['completed', 'missed'], change: int) -> None:
-        column = {'completed': 'fasting_completed_days', 'missed': 'fasting_missed_days'}[counter]
-        connection = await db_manager.get_connection()
-        try:
-            await connection.execute(f"""
-                UPDATE users SET {column} = MAX(0, COALESCE({column}, 0) + ?),
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE telegram_id = ?
-            """, (change, telegram_id))
-            await connection.commit()
-        finally:
-            await connection.close()
-    
     async def create_user(self, user: User) -> Optional[int]:
         """Создание пользователя"""
         connection = await db_manager.get_connection()
@@ -89,8 +77,10 @@ class UserRepository:
         finally:
             await connection.close()
     
-    async def update_user(self, telegram_id: int, **kwargs) -> bool:
+    async def update_user(self, telegram_id: int, *, reset_fasting: bool = False, **kwargs) -> bool:
         """Обновление пользователя"""
+        if {"fasting_missed_days", "fasting_completed_days"} & kwargs.keys():
+            raise ValueError("Use FastingRepository to change fasting totals")
         if not kwargs:
             return False
         
@@ -108,6 +98,9 @@ class UserRepository:
         
         connection = await db_manager.get_connection()
         try:
+            if reset_fasting:
+                await connection.execute("BEGIN IMMEDIATE")
+                await FastingRepository.apply_in_transaction(connection, telegram_id, "reset", source="bot")
             await connection.execute(f"""
                 UPDATE users SET {set_clause}
                 WHERE telegram_id = ?

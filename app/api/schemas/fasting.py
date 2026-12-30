@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class FastingCalcBetweenDatesRequest(BaseModel):
@@ -32,3 +32,10 @@ class FastingResponse(BaseModel):
 
 class FastingUpdateRequest(BaseModel):
     change: int
+
+
+class FastingSetRequest(BaseModel, strict=True, extra="forbid"):
+    missed: int = Field(ge=0, le=2**53 - 1)
+    expected_missed: int = Field(ge=0)
+    expected_completed: int = Field(ge=0)
+    reset_completed: bool = False

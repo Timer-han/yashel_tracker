@@ -32,7 +32,7 @@ async def test_moderator_routes_require_authentication(temp_db, monkeypatch):
 
 async def test_moderator_can_view_global_statistics(temp_db, monkeypatch):
     client = await make_client_with_role(monkeypatch, 800001, "moderator")
-    client.post("/api/prayers/set", json={"prayers": {"fajr": 5}})
+    client.post("/api/prayers/set", json={"prayers": {"fajr": 5}, "expected_totals": {"fajr": 0}})
     await UserRepository().create_user(User(
         telegram_id=800011, birth_date=date(date.today().year - 18, 1, 1), is_registered=True,
     ))

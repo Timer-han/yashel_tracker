@@ -1,6 +1,7 @@
+from datetime import date
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from ...core.config import config
 from ...core.database.models.user import User
@@ -8,9 +9,12 @@ from ...core.database.repositories.prayer_history_repository import PrayerHistor
 from ...core.database.repositories.prayer_repository import PrayerTotalsChanged
 from ...core.services.calculation_service import CalculationService
 from ...core.services.prayer_service import PrayerService
+from ...core.services.prayer_calculation import CalculationError, calculate_by_dates, from_missed_days
 from ..deps import get_current_user
 from ..schemas.prayer import (
     FemaleComplexCalcRequest,
+    FemaleCalculationResponse,
+    MissedDaysRequest,
     MaleSimpleCalcRequest,
     MaleWithBreaksCalcRequest,
     MissedIncreaseRequest,
@@ -48,18 +52,24 @@ async def calculate_male_with_breaks(payload: MaleWithBreaksCalcRequest):
     return PrayerCountsResponse(counts=counts)
 
 
-@router.post("/calculate/female-complex", response_model=PrayerCountsResponse)
+@router.post("/calculate/missed-days", response_model=PrayerCountsResponse)
+async def calculate_missed_days(payload: MissedDaysRequest):
+    return PrayerCountsResponse(counts=from_missed_days(payload.days))
+
+
+@router.post("/calculate/female-complex", response_model=FemaleCalculationResponse)
 async def calculate_female_complex(payload: FemaleComplexCalcRequest):
-    counts = _calc_service.calculate_female_prayers_complex(
-        maturity_date=payload.maturity_date,
-        prayer_start_date=payload.prayer_start_date,
-        regular_cycle=payload.regular_cycle,
-        hayd_data=payload.hayd_data.model_dump(exclude_none=True),
-        births_data=[event.model_dump() for event in payload.births_data or []],
-        miscarriages_data=[event.model_dump() for event in payload.miscarriages_data or []],
-        menopause_date=payload.menopause_date,
-    )
-    return PrayerCountsResponse(counts=counts)
+    today = date.today()
+    events = [*(payload.births_data or []), *(payload.miscarriages_data or [])]
+    if (payload.prayer_start_date > today
+            or (payload.menopause_date and payload.menopause_date > today)
+            or any(e.date > today or e.conception_date > today
+                   or (e.cycle_resume_date and e.cycle_resume_date > today) for e in events)):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="future_date")
+    try:
+        return calculate_by_dates(**payload.model_dump(exclude_none=True))
+    except CalculationError as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)) from error
 
 
 @router.post("/set")
@@ -116,10 +126,16 @@ async def reset_prayers(payload: PrayerResetRequest, user: User = Depends(get_cu
 
 
 @router.get("/history", response_model=List[PrayerHistoryItem])
-async def get_prayer_history(limit: int = 50, user: User = Depends(get_current_user)):
-    history = await _history_repo.get_user_history(user.telegram_id, limit=limit)
+async def get_prayer_history(
+    limit: int = Query(50, ge=1, le=100),
+    before_id: int | None = Query(None, gt=0, le=2**63 - 1),
+    user: User = Depends(get_current_user),
+):
+    history = await _history_repo.get_user_history(user.telegram_id, limit=limit, before_id=before_id)
     return [
         PrayerHistoryItem(
+            id=h.id,
+            created_at=h.created_at,
             prayer_type=h.prayer_type,
             action=h.action,
             amount=h.amount,
