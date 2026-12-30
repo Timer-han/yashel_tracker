@@ -114,7 +114,7 @@ for (const path of ["dashboard", "fasting"]) {
 
 test("Черновик переживает отметку, устаревшие числа нельзя сохранить", async t => {
   const { page } = await openFasting(t, "dashboard", 0);
-  const button = name => page.getByRole("button", { name, exact: true });
+  const button = name => page.getByRole("region", { name: "Посты" }).getByRole("button", { name, exact: true });
   const writes = [];
   let missed = 0;
   await page.route("**/api/fasting**", route => {
