@@ -27,3 +27,8 @@ coverage.xml
 *.cover
 *.log
 .DS_Store
+
+tmp
+output
+*.db
+*.sqlite3

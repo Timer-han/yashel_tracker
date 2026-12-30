@@ -1,3 +1,4 @@
+from migrations import migrate_v4
 import aiosqlite
 import logging
 from typing import Optional
@@ -101,6 +102,9 @@ class DatabaseConnection:
                 )
             """)
             
+            await connection.execute(migrate_v4.TABLE)
+            await connection.execute(migrate_v4.INDEX)
+
             # Создание таблицы администраторов
             await connection.execute("""
                 CREATE TABLE IF NOT EXISTS admins (

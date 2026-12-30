@@ -1,4 +1,6 @@
 import asyncio
+from pathlib import Path
+from migrations.migrate_v4 import migrate_database
 import logging
 import uvicorn
 from aiogram import Bot, Dispatcher
@@ -28,6 +30,11 @@ async def main():
         raise ValueError("Для публичного сайта требуется SESSION_SECRET_KEY длиной не менее 32 символов")
 
     # Инициализация базы данных
+    path = Path(db_manager.db_path)
+    if path.is_file() and path.stat().st_size:
+        backup = await asyncio.to_thread(migrate_database, str(path))
+        if backup:
+            logger.warning("SQLite v4 завершена. Резервная копия %s", backup)
     await db_manager.initialize_database()
     
     # Создание бота и диспетчера

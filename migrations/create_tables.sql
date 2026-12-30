@@ -48,6 +48,19 @@ CREATE TABLE IF NOT EXISTS prayer_history (
     FOREIGN KEY (user_id) REFERENCES users (telegram_id)
 );
 
+CREATE TABLE IF NOT EXISTS fasting_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users (telegram_id),
+    action TEXT NOT NULL,
+    source TEXT NOT NULL,
+    missed_before INTEGER NOT NULL,
+    missed_after INTEGER NOT NULL,
+    completed_before INTEGER NOT NULL,
+    completed_after INTEGER NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_fasting_history_user_id ON fasting_history(user_id, id DESC);
+
 -- Таблица администраторов
 CREATE TABLE IF NOT EXISTS admins (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
