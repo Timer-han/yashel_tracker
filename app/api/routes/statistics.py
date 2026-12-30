@@ -1,12 +1,14 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 
 from ...core.config import config
-from ...core.database.repositories.fasting_repository import FastingRepository
+from ...core.ramadan import PERIODS
+from ...core.database.repositories.calendar_repository import fasting_calendar, prayer_days
+from ...core.database.repositories.fasting_repository import FastingConflict, FastingRepository
 from ...core.database.models.user import User
 from ...core.database.repositories.prayer_history_repository import PrayerHistoryRepository
 from ...core.services.prayer_service import PrayerService
 from ..deps import get_current_user
-from ..schemas.statistics import ExportResponse, UserStatisticsResponse
+from ..schemas.statistics import CalendarEdit, ExportResponse, UserStatisticsResponse
 from ..schemas.user import ProfileResponse
 
 router = APIRouter(prefix="/statistics", tags=["statistics"])
@@ -36,6 +38,7 @@ async def export_my_data(user: User = Depends(get_current_user)):
     history = await _history_repo.get_user_history(user.telegram_id, limit=10_000)
 
     return ExportResponse(
+        fasting_calendar=await fasting_calendar(user.telegram_id),
         fasting_history=await FastingRepository().history(user.telegram_id, limit=-1),
         profile=ProfileResponse.from_user(user).model_dump(mode="json"),
         prayers=[
@@ -60,3 +63,21 @@ async def export_my_data(user: User = Depends(get_current_user)):
             for h in history
         ],
     )
+
+
+@router.get("/calendar")
+async def get_calendar(user: User = Depends(get_current_user)):
+    return {"periods": PERIODS, "fasting": await fasting_calendar(user.telegram_id), "prayers": await prayer_days(user.telegram_id)}
+
+
+@router.get("/fasting-calendar")
+async def get_fast_calendar(user: User = Depends(get_current_user)):
+    return {"periods": PERIODS, "fasting": await fasting_calendar(user.telegram_id)}
+
+
+@router.put("/calendar")
+async def edit_calendar(payload: CalendarEdit, user: User = Depends(get_current_user)):
+    try:
+        return await fasting_calendar(user.telegram_id, payload)
+    except FastingConflict as error:
+        raise HTTPException(409, str(error) or "calendar_conflict") from error

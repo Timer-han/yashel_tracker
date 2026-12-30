@@ -2,6 +2,7 @@ from typing import Dict
 
 from pydantic import BaseModel
 
+from ...core.calendar_edit import CalendarEdit as CalendarEdit
 from ...core.database.repositories.fasting_repository import FastingEvent
 
 
@@ -13,6 +14,7 @@ class UserStatisticsResponse(BaseModel):
 
 
 class ExportResponse(BaseModel):
+    fasting_calendar: Dict
     profile: Dict
     prayers: list
     history: list

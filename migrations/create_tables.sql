@@ -78,6 +78,57 @@ CREATE INDEX IF NOT EXISTS idx_prayers_user_id ON prayers(user_id);
 CREATE INDEX IF NOT EXISTS idx_prayer_history_user_id ON prayer_history(user_id);
 CREATE INDEX IF NOT EXISTS idx_admins_telegram_id ON admins(telegram_id);
 
--- Миграция для существующих БД: добавление поля daily_notifications_enabled
--- (эта команда будет игнорирована, если поле уже существует)
-ALTER TABLE users ADD COLUMN daily_notifications_enabled INTEGER DEFAULT 1;
+
+
+CREATE TABLE IF NOT EXISTS calendar_entries (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users (telegram_id),
+    day TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN (
+        'regular','recorded','observed','counted','missed','kaffarat','skip'
+    )),
+    UNIQUE (user_id, day)
+);
+
+CREATE TABLE IF NOT EXISTS kaffarats (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users (telegram_id),
+    number INTEGER NOT NULL CHECK (number > 0),
+    title TEXT,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    archived_at DATETIME,
+    UNIQUE (user_id, number)
+);
+
+CREATE TABLE IF NOT EXISTS kaffarat_attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kaffarat_id INTEGER NOT NULL REFERENCES kaffarats (id) ON DELETE CASCADE,
+    start_day TEXT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (kaffarat_id, start_day)
+);
+
+CREATE TABLE IF NOT EXISTS kaffarat_days (
+    entry_id INTEGER PRIMARY KEY REFERENCES calendar_entries (id) ON DELETE CASCADE,
+    attempt_id INTEGER NOT NULL REFERENCES kaffarat_attempts (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_kaffarat_attempt ON kaffarat_days (attempt_id);
+
+CREATE TRIGGER IF NOT EXISTS check_kaffarat_insert BEFORE INSERT ON kaffarat_days
+WHEN NOT EXISTS (
+    SELECT 1 FROM calendar_entries e
+    JOIN kaffarats k ON k.user_id = e.user_id
+    JOIN kaffarat_attempts a ON a.kaffarat_id = k.id
+    WHERE e.id = NEW.entry_id AND a.id = NEW.attempt_id AND e.kind IN ('kaffarat','skip')
+)
+BEGIN SELECT RAISE(ABORT, 'Invalid kaffarat owner or day'); END;
+
+CREATE TRIGGER IF NOT EXISTS check_kaffarat_update BEFORE UPDATE ON kaffarat_days
+WHEN NOT EXISTS (
+    SELECT 1 FROM calendar_entries e
+    JOIN kaffarats k ON k.user_id = e.user_id
+    JOIN kaffarat_attempts a ON a.kaffarat_id = k.id
+    WHERE e.id = NEW.entry_id AND a.id = NEW.attempt_id AND e.kind IN ('kaffarat','skip')
+)
+BEGIN SELECT RAISE(ABORT, 'Invalid kaffarat owner or day'); END;

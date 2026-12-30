@@ -9,8 +9,8 @@ import { ProgressBarRow } from "@/components/progress-bar-row";
 import { ProgressRing } from "@/components/progress-ring";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { fetchFastingStatus, type FastingStatus } from "@/lib/fasting";
-import { exportMyData, fetchMyStatistics, type UserStatistics } from "@/lib/statistics";
+import { ActivityCalendars } from "@/components/activity-calendars";
+import { exportMyData, fetchMyStatistics, fetchCalendar, type UserStatistics } from "@/lib/statistics";
 import { useCurrentUser } from "@/lib/use-current-user";
 
 export default function StatisticsPage() {
@@ -19,12 +19,24 @@ export default function StatisticsPage() {
   const tNav = useTranslations("nav");
   const state = useCurrentUser();
   const [stats, setStats] = useState<UserStatistics | null>(null);
-  const [fasting, setFasting] = useState<FastingStatus | null>(null);
+  const [calendar, setCalendar] = useState<Awaited<ReturnType<typeof fetchCalendar>> | null>(null);
+  const [failed, setFailed] = useState(false);
+  const fasting = calendar?.fasting.totals;
+  const common = useTranslations("common");
+
+  async function refresh() {
+    try {
+      setCalendar(await fetchCalendar());
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  }
 
   useEffect(() => {
     if (state.status === "authenticated") {
-      fetchMyStatistics().then(setStats);
-      fetchFastingStatus().then(setFasting);
+      fetchMyStatistics().then(setStats).catch(() => setFailed(true));
+      fetchCalendar().then(setCalendar).catch(() => setFailed(true));
     }
   }, [state.status]);
 
@@ -57,14 +69,14 @@ export default function StatisticsPage() {
   return (
     <>
       <AppNav />
-      <main className="mx-auto max-w-2xl space-y-6 px-6 py-12">
+      <main className="mx-auto max-w-6xl space-y-5 px-3 py-6 sm:px-6">
         <h1 className="text-2xl font-semibold text-foreground">{t("title")}</h1>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-3">
           {stats && (
-            <Card className="flex flex-col items-center text-center">
+            <Card className="flex flex-col items-center text-center max-sm:p-3">
               <ProgressRing percent={prayerPercent} label={`${prayerPercent}%`} sublabel={tNav("prayers")} />
-              <div className="mt-3 flex gap-4 text-xs text-muted">
+              <div className="mt-3 flex flex-col gap-1 sm:flex-row sm:gap-4 text-xs text-muted">
                 <span>
                   {stats.total_completed} {t("totalCompleted").toLowerCase()}
                 </span>
@@ -76,9 +88,9 @@ export default function StatisticsPage() {
           )}
 
           {fasting && (
-            <Card className="flex flex-col items-center text-center">
+            <Card className="flex flex-col items-center text-center max-sm:p-3">
               <ProgressRing percent={fastingPercent} label={`${fastingPercent}%`} sublabel={tNav("fasting")} />
-              <div className="mt-3 flex gap-4 text-xs text-muted">
+              <div className="mt-3 flex flex-col gap-1 sm:flex-row sm:gap-4 text-xs text-muted">
                 <span>
                   {fasting.fasting_completed_days} {t("totalCompleted").toLowerCase()}
                 </span>
@@ -89,6 +101,10 @@ export default function StatisticsPage() {
             </Card>
           )}
         </div>
+
+        {failed && <Button variant="secondary" onClick={() => location.reload()}>{common("errorGeneric")} {common("retry")}</Button>}
+        {calendar && <ActivityCalendars {...calendar} refresh={refresh}
+          onChange={fasting => setCalendar(previous => previous && { ...previous, fasting })} />}
 
         {stats && Object.keys(stats.prayers).length > 0 && (
           <Card>

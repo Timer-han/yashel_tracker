@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { ApiRequestError } from "@/lib/api-client";
 import { fetchFastingStatus, updateFastingCompleted, updateFastingMissed, type FastingStatus } from "@/lib/fasting";
 
-export function FastingTrackingWidget({ refreshKey }: { refreshKey: number }) {
+export function FastingTrackingWidget({ refreshKey, onChange }: { refreshKey: number; onChange?:()=>void }) {
   const t = useTranslations("fasting");
   const [status, setStatus] = useState<FastingStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +34,7 @@ export function FastingTrackingWidget({ refreshKey }: { refreshKey: number }) {
     setError(null);
     try {
       setStatus(await (action === "missed" ? updateFastingMissed(1) : updateFastingCompleted(1)));
+      onChange?.();
     } catch (error) {
       if (error instanceof ApiRequestError && error.status === 409) {
         setError(t("errors.changed"));

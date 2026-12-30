@@ -8,6 +8,12 @@
   --foreground: #11201a;
   --muted: #5e6b64;
   --border: #e2ddc9;
+  --activity-1: #c5ead6;
+  --activity-2: #88d4b0;
+  --activity-3: #41b786;
+  --activity-4: #188057;
+  --activity-5: #095438;
+  --activity-6: #033323;
 }
 
 .dark {
@@ -18,6 +24,12 @@
   --foreground: #e9f1ec;
   --muted: #889a92;
   --border: #1c2723;
+  --activity-1: #12503e;
+  --activity-2: #177757;
+  --activity-3: #269e71;
+  --activity-4: #4fc897;
+  --activity-5: #89e6b6;
+  --activity-6: #caffdc;
 }
 
 :root {

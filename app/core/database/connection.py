@@ -1,4 +1,4 @@
-from migrations import migrate_v4
+from migrations import migrate_v4, migrate_v5
 import aiosqlite
 import logging
 from typing import Optional
@@ -104,6 +104,8 @@ class DatabaseConnection:
             
             await connection.execute(migrate_v4.TABLE)
             await connection.execute(migrate_v4.INDEX)
+            for ddl in migrate_v5.SCHEMA.values():
+                await connection.execute(ddl)
 
             # Создание таблицы администраторов
             await connection.execute("""

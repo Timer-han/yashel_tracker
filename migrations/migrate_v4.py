@@ -29,28 +29,32 @@ def _check(db):
         raise RuntimeError("SQLite integrity check failed")
 
 
-def _schema_ready(db):
+def _schema_ready(db, schema):
     names = {name: sql for name, sql in db.execute(
-        "SELECT name, sql FROM sqlite_master WHERE name IN ('fasting_history', 'idx_fasting_history_user_id')"
+        "SELECT name, sql FROM sqlite_master"
     )}
-    for name, ddl in (("fasting_history", TABLE), ("idx_fasting_history_user_id", INDEX)):
+    for name, ddl in schema.items():
         if name in names:
             normalized = " ".join((names[name] or "").lower().split())
             expected = " ".join(ddl.replace("IF NOT EXISTS ", "").lower().split())
             if normalized != expected:
                 raise RuntimeError(f"Unexpected schema for {name}")
-    return len(names) == 2
+    return schema.keys() <= names.keys()
 
 
 def migrate_database(db_path: str) -> Path | None:
+    return migrate_tables(db_path, "v4", {"fasting_history": TABLE, "idx_fasting_history_user_id": INDEX})
+
+
+def migrate_tables(db_path: str, version: str, schema: dict[str, str], *, after_verify=None) -> Path | None:
     path = Path(db_path).resolve(strict=True)
     with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         db.execute("SELECT telegram_id, fasting_missed_days, fasting_completed_days FROM users LIMIT 0")
-        if _schema_ready(db):
+        if _schema_ready(db, schema):
             return None
         _check(db)
-        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=path.name + ".before-v4-",
+        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=path.name + f".before-{version}-",
                                          suffix=".sqlite3", delete=False) as file:
             backup = Path(file.name)
         # A second reader can snapshot WAL while our transaction prevents other writers.
@@ -58,15 +62,17 @@ def migrate_database(db_path: str) -> Path | None:
                 closing(sqlite3.connect(backup)) as copy:
             reader.backup(copy)
             _check(copy)
-            db.execute(TABLE)
-            db.execute(INDEX)
-            if not _schema_ready(db):
+            for ddl in schema.values():
+                db.execute(ddl)
+            if not _schema_ready(db, schema):
                 raise RuntimeError("Incomplete migration")
             for name, in copy.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"):
                 quoted = name.replace('"', '""')
                 query = f'SELECT * FROM "{quoted}" ORDER BY rowid'
                 if any(a != b for a, b in zip_longest(db.execute(query), copy.execute(query))):
                     raise RuntimeError(f"Data mismatch in {name}")
+            if after_verify:
+                after_verify(db)
             _check(db)
         return backup
 

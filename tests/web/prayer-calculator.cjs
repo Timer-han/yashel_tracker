@@ -141,7 +141,9 @@ test("История сохраняет черновик, показывает �
   const cursors = [];
   await page.route("**/api/prayers/history?*", route => {
     const params = new URL(route.request().url()).searchParams;
-    cursors.push(params.get("before_id"));
+    // В dev React повторно запрашивает первую страницу. Сбой имитируем при догрузке.
+    const cursor = params.get("before_id");
+    if (cursor !== null || cursors.at(-1) !== null) cursors.push(cursor);
     if (cursors.length === 2) return route.fulfill({ status: 503, json: {} });
     const before = Number(params.get("before_id")) || Infinity;
     return route.fulfill({ json: events.filter(event => event.id < before).slice(0, Number(params.get("limit"))) });

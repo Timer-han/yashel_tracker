@@ -1,18 +1,20 @@
-from datetime import timedelta, timezone
+from datetime import date, timedelta, timezone
 
 from aiogram import Router, F
 from aiogram.enums import ChatType
-from aiogram.types import Message, CallbackQuery
+from aiogram.types import Message, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.fsm.context import FSMContext
 
 from ...keyboards.user.fasting import (
-    get_fasting_keyboard,
+    get_fasting_keyboard, day_callback, day_type, day_confirmation, past_month, plan_caption, today_caption,
     get_fasting_history_keyboard,
     get_fasting_reset_keyboard,
     get_fasting_calculation_method_keyboard,
     get_female_fasting_calculation_method_keyboard,
     get_fasting_confirmation_keyboard
 )
+from ....core.calendar_edit import CalendarEdit
+from ....core.database.repositories.calendar_repository import fasting_calendar
 from ....core.database.repositories.fasting_repository import (
     FastingChange, FastingConflict, FastingRepository,
 )
@@ -47,16 +49,19 @@ async def show_fasting_menu(message: Message, state: FSMContext):
         )
         return
     
+    if message.chat.type != ChatType.PRIVATE:
+        return await message.answer(t("fasting.private", user.language_code))
+    calendar = await fasting_calendar(user.telegram_id)
     await message.answer(
-        fasting_menu_text(user),
-        reply_markup=get_fasting_keyboard(user.language_code, can_complete=user.fasting_remaining_days > 0),
+        fasting_menu_text(user, calendar),
+        reply_markup=get_fasting_keyboard(user.language_code, calendar),
         parse_mode="MarkdownV2",
     )
 
 
-def fasting_menu_text(user) -> str:
-    missed_days = user.fasting_missed_days or 0
-    completed_days = user.fasting_completed_days or 0
+def fasting_menu_text(user, calendar) -> str:
+    missed_days = calendar["totals"]["fasting_missed_days"]
+    completed_days = calendar["totals"]["fasting_completed_days"]
     remaining_days = max(0, missed_days - completed_days)
 
     lang = user.language_code
@@ -71,7 +76,8 @@ def fasting_menu_text(user) -> str:
         filled = int(progress / 10)
         bar = "▓" * filled + "░" * (10 - filled)
         stats_text += escape_markdown(f"\n\n📊 [{bar}] {progress:.1f}%")
-    return stats_text
+    context = today_caption(calendar, lang)
+    return stats_text + ("\n\n" + escape_markdown(context) if context else "")
 
 
 @router.callback_query(F.data == "fast_calculate")
@@ -359,17 +365,18 @@ async def _show_change(callback: CallbackQuery, change: FastingChange, lang: str
     if change.action == "completed" and change.remaining_before > 0 and change.remaining_after == 0:
         text += "\n\n" + t("fasting.finished", lang)
     await show_callback_result(callback, text)
+    calendar = await fasting_calendar(callback.from_user.id)
     await send_result_message(
-        callback.message, t("menu.fasting", lang),
-        reply_markup=get_fasting_keyboard(lang, can_complete=change.remaining_after > 0),
+        callback.message, _menu_title(calendar, lang),
+        reply_markup=get_fasting_keyboard(lang, calendar),
     )
 
 
 async def _show_conflict(callback: CallbackQuery, lang: str):
-    user = await user_service.get_or_create_user(callback.from_user.id)
+    calendar = await fasting_calendar(callback.from_user.id)
     await show_callback_result(
         callback, t("fasting.changed", lang),
-        reply_markup=get_fasting_keyboard(lang, can_complete=user.fasting_remaining_days > 0),
+        reply_markup=get_fasting_keyboard(lang, calendar),
     )
 
 
@@ -396,6 +403,119 @@ async def _show_history(callback: CallbackQuery, lang: str):
     )
 
 
+def _menu_title(calendar, lang):
+    return "\n\n".join(filter(None, (t("menu.fasting", lang), today_caption(calendar, lang))))
+
+
+async def _refresh_buttons(callback, calendar, lang):
+    await show_callback_result(
+        callback, _menu_title(calendar, lang), popup=t("fastDay.stale", lang),
+        reply_markup=get_fasting_keyboard(lang, calendar),
+    )
+
+
+async def _day_action(callback, user, calendar):
+    lang = user.language_code
+    data = callback.data
+    today = calendar["today"]
+    if data.startswith("fm:"):
+        try:
+            month = date.fromisoformat(data[3:] + "-01")
+        except ValueError:
+            return await callback.answer(t("calc.expired", lang))
+        if month.year < 1900 or month >= today:
+            return await callback.answer(t("fastDay.unavailable", lang))
+        title = t("fastDay.months", lang).split()[month.month - 1] + f" {month.year}"
+        return await show_callback_result(
+            callback, t("fastDay.pick", lang) + "\n\n" + title, reply_markup=past_month(calendar, lang, month),
+        )
+
+    _, action, day, token = data.split(":")
+    try:
+        value = date.fromisoformat(day)
+    except ValueError:
+        return await callback.answer(t("calc.expired", lang))
+    if token != calendar["revision"][:24]:
+        if action == "clear":
+            return await callback.answer(t("fastDay.cannot", lang), show_alert=True)
+        return await _refresh_buttons(callback, calendar, lang)
+    kind = day_type(calendar, day)
+    old = calendar["days"].get(day)
+    if action == "clear":
+        allowed = old and (value == today or old in ("regular", "recorded"))
+    elif action in ("pick", "past", "record"):
+        allowed = value.year >= 1900 and value < today and kind == "ordinary" and not old
+    else:
+        actions = {"ramadan": ("observed","askMiss","missed"),
+                   "plan": ("kaffarat","askSkip","skip"), "ordinary": ("regular",)}
+        allowed = value == today and not old and action in actions.get(kind, ())
+    if not allowed:
+        return await _refresh_buttons(callback, calendar, lang)
+
+    caption = value.strftime("%d.%m.%Y")
+    if action in ("pick", "askSkip", "askMiss"):
+        prompt = action
+        if action == "pick":
+            prompt = "askPast" if calendar["totals"]["fasting_remaining_days"] else "noDebt"
+        return await show_callback_result(
+            callback, caption + "\n\n" + t("fastDay." + prompt, lang),
+            reply_markup=day_confirmation(calendar, lang, day, action),
+        )
+
+    kid = calendar["slots"].get(day)
+    edit = CalendarEdit(
+        action="regular" if action in ("past","record") else action,
+        day=value, revision=calendar["revision"], include=action != "record",
+        kaffarat_id=kid if action in ("kaffarat", "skip") else None,
+    )
+    try:
+        updated = await fasting_calendar(user.telegram_id, edit, source="bot")
+    except FastingConflict:
+        latest = await fasting_calendar(user.telegram_id)
+        if latest["revision"] == calendar["revision"]:
+            return await callback.answer(t("fastDay.cannot", lang), show_alert=True)
+        return await _refresh_buttons(callback, latest, lang)
+
+    status = updated["days"].get(day, "clear")
+    lines = [caption + " · " + t("fastDay." + status, lang)]
+    if kid:
+        lines.append(plan_caption(updated, kid, lang))
+        if any(k["id"] == kid and k["progress"]["streak"] == 60 for k in updated["kaffarats"]):
+            lines.append(t("fastDay.success", lang))
+    before, after = calendar["totals"], updated["totals"]
+    if before != after:
+        change = FastingChange(
+            "missed" if before["fasting_missed_days"] != after["fasting_missed_days"] else "completed",
+            "bot", before["fasting_missed_days"], after["fasting_missed_days"],
+            before["fasting_completed_days"], after["fasting_completed_days"],
+        )
+        lines.append(_describe_change(change, lang))
+        if change.action == "completed" and change.remaining_before and not change.remaining_after:
+            lines.append(t("fasting.finished", lang))
+    undo = None
+    if value < today and action != "clear":
+        undo = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+            text=t("fastDay.undo", lang), callback_data=day_callback(updated,"clear",day),
+        )]])
+    await show_callback_result(callback, "\n".join(lines), reply_markup=undo)
+    title = _menu_title(updated, lang) if value < today or action == "clear" else t("menu.fasting", lang)
+    await send_result_message(callback.message, title,
+                              reply_markup=get_fasting_keyboard(lang, updated))
+
+
+@router.callback_query(F.data.regexp(r"^fm:[0-9]{4}-[0-9]{2}$"))
+@router.callback_query(F.data.regexp(r"^fd:(?:idle|busy|[a-zA-Z]+:[0-9]{4}-[0-9]{2}-[0-9]{2}:[0-9a-f]{24})$"))
+async def handle_fasting_dates(callback: CallbackQuery):
+    user = await user_service.get_or_create_user(callback.from_user.id)
+    if not user.is_registered or callback.message.chat.type != ChatType.PRIVATE:
+        return await callback.answer(t("fasting.private", user.language_code), show_alert=True)
+    if callback.data == "fd:idle":
+        return await callback.answer()
+    if callback.data == "fd:busy":
+        return await callback.answer(t("fastDay.unavailable", user.language_code), show_alert=True)
+    await _day_action(callback, user, await fasting_calendar(user.telegram_id))
+
+
 @router.callback_query(F.data.in_({"fast_completed", "fast_missed", "fast_stats", "fast_reset", "fast_done"}))
 @router.callback_query(F.data.regexp(r"^fast_history(?::[0-9]+)?$"))
 @router.callback_query(F.data.regexp(r"^fast_reset:[0-9]+:[0-9]+$"))
@@ -411,11 +531,14 @@ async def handle_fasting_actions(callback: CallbackQuery):
     if action == "history":
         await _show_history(callback, lang)
         return
+    if callback.message.chat.type != ChatType.PRIVATE:
+        return await callback.answer(t("fasting.private", lang), show_alert=True)
     if action in {"stats", "done"}:
-        keyboard = get_fasting_keyboard(lang, can_complete=user.fasting_remaining_days > 0)
+        calendar = await fasting_calendar(user.telegram_id)
+        keyboard = get_fasting_keyboard(lang, calendar)
         if action == "done":
             await callback.answer()
-            await callback.message.edit_text(fasting_menu_text(user), reply_markup=keyboard, parse_mode="MarkdownV2")
+            await callback.message.edit_text(fasting_menu_text(user, calendar), reply_markup=keyboard, parse_mode="MarkdownV2")
         else:
             await callback.answer()
             await callback.message.answer(fasting_menu_text(user), parse_mode="MarkdownV2")
@@ -442,15 +565,15 @@ async def handle_fasting_actions(callback: CallbackQuery):
         if amount <= 0:
             await callback.answer(t("calc.numberError", lang), show_alert=True)
             return
+    # Legacy completion buttons lack a date and a revision. Never guess which day to debit.
+    if action in ("completed", "missed"):
+        calendar = await fasting_calendar(user.telegram_id)
+        if action == "completed" and not calendar["totals"]["fasting_remaining_days"]:
+            return await callback.answer(t("fasting.nothingLeft", lang), show_alert=True)
+        if action == "completed" or day_type(calendar, calendar["today"].isoformat()) != "ordinary":
+            return await _refresh_buttons(callback, calendar, lang)
     try:
         change = await fasting_repo.apply(user.telegram_id, action, amount, source="bot", expected=expected)
     except FastingConflict:
-        if action == "completed":
-            current = await user_service.get_or_create_user(user.telegram_id)
-            left = current.fasting_remaining_days
-            text = t("fasting.tooMany", lang, count=left) if left else t("fasting.nothingLeft", lang)
-            await callback.answer(text, show_alert=True)
-        else:
-            await _show_conflict(callback, lang)
-        return
+        return await _show_conflict(callback, lang)
     await _show_change(callback, change, lang)

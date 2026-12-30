@@ -1,14 +1,19 @@
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Literal
 
 import aiosqlite
 
 from ..connection import db_manager
+from ...ramadan import is_ramadan
 
 
 FastingAction = Literal["completed", "missed", "manual", "calculation", "reset"]
 FastingSource = Literal["bot", "web"]
+
+
+def calendar_today():
+    return datetime.now(timezone(timedelta(hours=3))).date()
 
 
 class FastingConflict(Exception):
@@ -63,6 +68,7 @@ class FastingRepository:
     async def apply_in_transaction(
         connection: aiosqlite.Connection, user_id: int, action: FastingAction, amount: int = 0, *,
         source: FastingSource, reset_completed: bool = False, expected: tuple[int, int] | None = None,
+        calendar_edit: bool = False,
     ) -> FastingChange:
         """Считываем исходные числа под блокировкой записи, в том числе при сбросе профиля."""
         async with connection.execute("""
@@ -93,6 +99,33 @@ class FastingRepository:
             raise FastingConflict()
 
         change = FastingChange(action, source, old_missed, missed, old_completed, completed)
+        if action in ("reset", "manual", "calculation") or (
+            not calendar_edit and missed < old_missed
+        ):
+            # A replacement total no longer identifies individual dates to subtract on undo.
+            await connection.execute(
+                "UPDATE calendar_entries SET kind='missed' WHERE user_id=? AND kind='counted'", (user_id,))
+        today = calendar_today().isoformat()
+        if not calendar_edit and completed > old_completed and amount == 1 and not is_ramadan(today):
+            # One tap can fill today. Batch entries and additional taps remain undated.
+            await connection.execute(
+                """INSERT OR IGNORE INTO calendar_entries(user_id,day,kind)
+                   SELECT ?, ?, 'regular' WHERE NOT EXISTS (
+                     SELECT 1 FROM kaffarat_attempts a JOIN kaffarats k ON a.kaffarat_id=k.id
+                     WHERE k.user_id=? AND k.archived_at IS NULL
+                       AND ? BETWEEN a.start_day AND date(a.start_day,'+59 days')
+                       AND NOT EXISTS (SELECT 1 FROM kaffarat_days d JOIN calendar_entries e ON e.id=d.entry_id
+                                       WHERE d.attempt_id=a.id AND e.kind='skip' AND e.day < ?)
+                   )""", (user_id, today, user_id, today, today),
+            )
+        if not calendar_edit and completed < old_completed:
+            # Consume undated entries first, then remove the newest dates.
+            await connection.execute("""
+                DELETE FROM calendar_entries WHERE user_id = ? AND kind = 'regular' AND day IN (
+                    SELECT day FROM calendar_entries WHERE user_id = ? AND kind = 'regular'
+                    ORDER BY day DESC LIMIT -1 OFFSET ?
+                )
+            """, (user_id, user_id, completed))
         if change.changed:
             await connection.execute("""
                 UPDATE users SET fasting_missed_days = ?, fasting_completed_days = ?,

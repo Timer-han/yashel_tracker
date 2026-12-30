@@ -99,8 +99,11 @@ class UserRepository:
         connection = await db_manager.get_connection()
         try:
             if reset_fasting:
+                await connection.execute("PRAGMA foreign_keys=ON")
                 await connection.execute("BEGIN IMMEDIATE")
                 await FastingRepository.apply_in_transaction(connection, telegram_id, "reset", source="bot")
+                await connection.execute("DELETE FROM calendar_entries WHERE user_id = ?", (telegram_id,))
+                await connection.execute("DELETE FROM kaffarats WHERE user_id = ?", (telegram_id,))
             await connection.execute(f"""
                 UPDATE users SET {set_clause}
                 WHERE telegram_id = ?
