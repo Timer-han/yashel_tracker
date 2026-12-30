@@ -22,6 +22,8 @@ export type PrayerItem = {
 };
 
 export type PrayerHistoryItem = {
+  id: number;
+  created_at: string;
   prayer_type: string;
   action: string;
   amount: number;
@@ -37,15 +39,55 @@ export function calculateMaleSimple(maturity_date: string, prayer_start_date: st
   });
 }
 
-export function calculateFemaleComplex(payload: {
+export type PregnancyEvent = {
+  date: string;
+  conception_date: string;
+  nifas_days: number;
+  hayd_after?: number;
+  cycle_length_after?: number;
+  cycle_resume_date?: string;
+};
+
+export type FemaleCalculation = {
   maturity_date: string;
   prayer_start_date: string;
   regular_cycle: boolean;
-  hayd_data: { use_total: boolean; average_hayd?: number; total_hayd_days?: number };
-}) {
-  return apiFetch<{ counts: Record<string, number> }>("/prayers/calculate/female-complex", {
+  hayd_data: {
+    use_total: boolean;
+    average_hayd?: number;
+    cycle_length?: number;
+    total_hayd_days?: number;
+    sample?: { cycles: number; hayd_days: number; days: number };
+  };
+  births_data: PregnancyEvent[];
+  miscarriages_data: PregnancyEvent[];
+  menopause_date?: string;
+  on_time: Record<string, number>;
+};
+
+export type FemaleResult = {
+  counts: Record<string, number>;
+  period_days: number;
+  eligible_days: number;
+  nifas_days: number;
+  hayd_days: number;
+  estimated: boolean;
+  used_default_cycle: boolean;
+  on_time: Record<string, number>;
+  reserve: Record<string, number>;
+};
+
+export function calculateFemaleComplex(payload: FemaleCalculation) {
+  return apiFetch<FemaleResult>("/prayers/calculate/female-complex", {
     method: "POST",
     body: JSON.stringify(payload),
+  });
+}
+
+export function calculateMissedDays(days: number) {
+  return apiFetch<{ counts: Record<string, number> }>("/prayers/calculate/missed-days", {
+    method: "POST",
+    body: JSON.stringify({ days }),
   });
 }
 
@@ -89,6 +131,8 @@ export function resetPrayers(prayers: PrayerItem[]) {
   });
 }
 
-export function fetchPrayerHistory() {
-  return apiFetch<PrayerHistoryItem[]>("/prayers/history");
+export function fetchPrayerHistory(limit = 50, beforeId?: number, signal?: AbortSignal) {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (beforeId !== undefined) params.set("before_id", String(beforeId));
+  return apiFetch<PrayerHistoryItem[]>(`/prayers/history?${params}`, { signal, cache: "no-store" });
 }

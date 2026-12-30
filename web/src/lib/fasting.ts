@@ -45,3 +45,32 @@ export function updateFastingCompleted(change: number) {
     body: JSON.stringify({ change }),
   });
 }
+
+export type FastingHistoryItem = {
+  id: number;
+  created_at: string;
+  source: "bot" | "web";
+  action: "completed" | "missed" | "calculation" | "manual" | "reset";
+  missed_before: number;
+  missed_after: number;
+  completed_before: number;
+  completed_after: number;
+};
+
+export function fetchFastingHistory(limit: number, beforeId?: number, signal?: AbortSignal) {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (beforeId !== undefined) params.set("before_id", String(beforeId));
+  return apiFetch<FastingHistoryItem[]>(`/fasting/history?${params}`, { signal, cache: "no-store" });
+}
+
+export function saveFastingTotal(missed: number, previous: FastingStatus, resetCompleted: boolean) {
+  return apiFetch<FastingStatus>("/fasting", {
+    method: "PUT",
+    body: JSON.stringify({
+      missed,
+      expected_missed: previous.fasting_missed_days,
+      expected_completed: previous.fasting_completed_days,
+      reset_completed: resetCompleted,
+    }),
+  });
+}

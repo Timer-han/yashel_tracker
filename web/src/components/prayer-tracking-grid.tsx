@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 
 import { ApiRequestError } from "@/lib/api-client";
@@ -17,6 +17,7 @@ import styles from "./prayer-tracking-grid.module.css";
 
 type Props = {
   prayers: PrayerItem[];
+  savedSafar?: PrayerType;
   reload: () => Promise<void>;
   onEdit: (type: PrayerType) => void;
   pending: boolean;
@@ -27,11 +28,20 @@ type Mark = { id: number; type: PrayerType; action: "complete" | "miss" };
 const regular = PRAYER_TYPES.filter((type) => !type.endsWith("_safar"));
 const safar = PRAYER_TYPES.filter((type) => type.endsWith("_safar"));
 
-export function PrayerTrackingGrid({ prayers, reload, onEdit, pending, setPending }: Props) {
+export function PrayerTrackingGrid({ prayers, savedSafar, reload, onEdit, pending, setPending }: Props) {
   const t = useTranslations("prayers");
   const [last, setLast] = useState<Mark | null>(null);
   const [error, setError] = useState<string | null>(null);
   const byType = new Map(prayers.map((p) => [p.prayer_type, p]));
+  const savedRow = useRef<HTMLLIElement>(null);
+  const [safarOpen, setSafarOpen] = useState(() => {
+    const outstanding = prayers.filter((p) => p.remaining > 0);
+    return Boolean(savedSafar) || (outstanding.length > 0 && outstanding.every((p) => p.prayer_type.endsWith("_safar")));
+  });
+
+  useEffect(() => {
+    savedRow.current?.scrollIntoView({ block: "nearest" });
+  }, [savedSafar]);
 
   useEffect(() => {
     if (!last && !error) return;
@@ -69,7 +79,7 @@ export function PrayerTrackingGrid({ prayers, reload, onEdit, pending, setPendin
       completed: 0, total_missed: 0, remaining: 0,
     };
     return (
-      <li key={type} className={styles.row} aria-label={name}>
+      <li key={type} ref={type === savedSafar ? savedRow : undefined} className={styles.row} aria-label={name}>
         <button
           type="button"
           className={styles.edit}
@@ -123,7 +133,7 @@ export function PrayerTrackingGrid({ prayers, reload, onEdit, pending, setPendin
   return (
     <div className={styles.tracker} aria-busy={pending}>
       <ul className={styles.list}>{regular.map(row)}</ul>
-      <details className="mt-1">
+      <details className="mt-1" open={safarOpen} onToggle={(event) => setSafarOpen(event.currentTarget.open)}>
         <summary className="cursor-pointer py-3 text-sm font-medium">{t("safar")}</summary>
         <ul className={styles.list}>{safar.map(row)}</ul>
       </details>
